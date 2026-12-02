@@ -30,14 +30,20 @@ function sse(text) {
 }
 
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, locale: 'fr-FR' });
 const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 let sentBody = null;
+let summaryBody = null;
+const SUMMARY = '# Photosynthesis in brief\n\n## Where it happens\n- In the **chloroplast** (p. 1)\n  - green pigment\n\n## Key takeaways\n- The plant absorbs **CO2** (p. 2)';
 await page.route('https://api.anthropic.com/**', async (route) => {
-  sentBody = route.request().postDataJSON();
-  await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: sse(JSON.stringify(answer)) });
+  const body = route.request().postDataJSON();
+  // Sortie structurée = QCM ; sinon = résumé en Markdown
+  const isDeck = !!body?.output_config?.format;
+  if (isDeck) sentBody = body;
+  else summaryBody = body;
+  await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: sse(isDeck ? JSON.stringify(answer) : SUMMARY) });
 });
 
 // PDF de test généré par Chromium
@@ -132,6 +138,21 @@ await page.waitForTimeout(300);
 await page.screenshot({ path: `${SHOTS}/9-accueil-sombre.png` });
 await page.emulateMedia({ colorScheme: 'light' });
 
+// Résumé du cours entier, en anglais, format fiche
+await page.evaluate(() => (location.hash = '#/library'));
+await page.getByText('Biologie').click();
+await page.getByText('cours', { exact: true }).click();
+await page.getByRole('button', { name: 'Résumer' }).click();
+await page.getByRole('radio', { name: 'English' }).click();
+await page.getByRole('button', { name: 'Générer le résumé' }).click();
+await page.getByRole('heading', { name: 'Photosynthesis in brief' }).waitFor({ timeout: 15000 });
+await page.locator('.md li li', { hasText: 'green pigment' }).waitFor();
+if (!summaryBody || !JSON.stringify(summaryBody).includes('Write everything in English') || !JSON.stringify(summaryBody).includes('chloroplaste'))
+  throw new Error('Requête de résumé inattendue');
+await page.getByRole('button', { name: 'Exporter en PDF' }).waitFor();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${SHOTS}/10-resume.png` });
+
 // Recherche et stats
 await page.evaluate(() => (location.hash = '#/search?q=dioxyde'));
 await page.getByText('p. 2').first().waitFor();
@@ -139,6 +160,26 @@ await page.evaluate(() => (location.hash = '#/stats'));
 await page.getByText('Par paquet').waitFor();
 await page.waitForTimeout(500);
 await page.screenshot({ path: `${SHOTS}/6-stats.png` });
+
+// Interface en anglais
+await page.evaluate(() => (location.hash = '#/settings'));
+await page.getByRole('radio', { name: 'English' }).click();
+await page.getByRole('heading', { name: 'Settings' }).waitFor();
+await page.evaluate(() => (location.hash = '#/home'));
+await page.getByRole('heading', { name: /Hello|Good evening|Good night/ }).waitFor();
+await page.getByRole('link', { name: 'Library' }).waitFor();
+await page.waitForTimeout(400);
+await page.screenshot({ path: `${SHOTS}/11-accueil-anglais.png` });
+await page.reload();
+await page.getByRole('link', { name: 'Library' }).waitFor(); // langue conservée après rechargement
+for (const h of ['#/decks', '#/stats', '#/library']) {
+  await page.evaluate((x) => (location.hash = x), h);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${SHOTS}/12-en-${h.slice(2)}.png` });
+}
+await page.evaluate(() => (location.hash = '#/settings'));
+await page.getByRole('radio', { name: 'Français' }).click();
+await page.getByRole('heading', { name: 'Réglages' }).waitFor();
 
 // Téléphone : mise en page étroite
 await page.setViewportSize({ width: 390, height: 800 });

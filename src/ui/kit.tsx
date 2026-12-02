@@ -1,5 +1,6 @@
 // Petits composants partagés : icônes, toasts, dialogues, menu contextuel, routeur par hash.
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { locale, t } from '../i18n';
 
 const P = {
   folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
@@ -45,6 +46,7 @@ const P = {
   ok: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',
   calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
   layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
+  globe: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z',
 } as const;
 
 export type IconName = keyof typeof P;
@@ -230,10 +232,10 @@ export function PromptDialog(props: {
         </label>
         <div className="dlg-actions">
           <button type="button" className="btn" onClick={props.onClose}>
-            Annuler
+            {t('Annuler')}
           </button>
           <button className="btn primary" disabled={!v.trim()}>
-            {props.confirm ?? 'Valider'}
+            {props.confirm ?? t('Valider')}
           </button>
         </div>
       </form>
@@ -257,7 +259,7 @@ export function ConfirmDialog(props: {
       </p>
       <div className="dlg-actions">
         <button className="btn" onClick={props.onClose}>
-          Annuler
+          {t('Annuler')}
         </button>
         <button className="btn primary" onClick={props.onConfirm}>
           {props.confirm}
@@ -327,11 +329,12 @@ export function pickFiles(accept: string, multiple = true): Promise<File[]> {
   });
 }
 
+/** « 3 cartes » : les deux formes sont des clés françaises, traduites ici. */
 export function plural(n: number, one: string, many: string): string {
-  return `${n} ${n > 1 ? many : one}`;
+  return `${n} ${t(n > 1 ? many : one)}`;
 }
 
 export function relDate(ts: number): string {
   const d = new Date(ts);
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
 }

@@ -15,6 +15,14 @@ Voir `README.md` pour les commandes et la carte du code.
 - Documents non PDF : découpés en « pages » logiques de 12 paragraphes.
 - Surlignage PDF : rectangles en fractions de page. Texte : passage + index de paragraphe.
 
+## Résumés et langues (0.3.0)
+
+- Résumés : table Dexie `summaries` (version 2), cours entier, `court` ou `fiche`, Markdown en streaming sans sortie structurée.
+- Langue du contenu (`fr` / `en`) choisie à chaque génération, imposée au modèle par une consigne explicite.
+- Interface : `t('texte français')` (ou `tk()` pour une constante traduite au rendu, `plural()` pour les pluriels).
+  Toute nouvelle clé doit être ajoutée à `src/i18n-en.ts` : `tests/i18n.test.ts` échoue sinon.
+- Langue par défaut : celle de l'appareil (français si elle commence par `fr`, anglais sinon), puis réglage `lang`.
+
 ## Identité visuelle (0.2.0)
 
 - Style « éducatif chaleureux » : violet `#6C4DFF` (signature), soleil `#FFC23D`, menthe, corail, ciel, rose.

@@ -9,6 +9,7 @@ import { ConfirmDialog, EmptyArt, Icon, PromptDialog, go, pickFiles, plural, toa
 import { DeckCard, DocCard, FolderCard } from './Cards';
 import { FolderPicker } from './FolderPicker';
 import { GenerateDialog } from '../generate/GenerateDialog';
+import { t } from '../../i18n';
 
 export const ACCEPT = '.pdf,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.gif,application/pdf,text/plain,image/*';
 
@@ -20,7 +21,7 @@ export async function importMany(files: File[], folderId: string | null): Promis
   let ok = 0;
   for (const f of files) {
     try {
-      toast(`Import de « ${f.name} »…`, 'info', 2500);
+      toast(t('Import de « {name} »…', { name: f.name }), 'info', 2500);
       const doc = await importFile(f, folderId);
       void ensureThumb(doc);
       ok++;
@@ -43,8 +44,8 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
   );
   const allTags = useLiveQuery(async () => {
     const s = new Set<string>();
-    await db.docs.each((d) => d.tags.forEach((t) => s.add(t)));
-    await db.decks.each((d) => d.tags.forEach((t) => s.add(t)));
+    await db.docs.each((d) => d.tags.forEach((x) => s.add(x)));
+    await db.decks.each((d) => d.tags.forEach((x) => s.add(x)));
     return [...s].sort((a, b) => a.localeCompare(b, 'fr'));
   }, []);
   const counts = useLiveQuery(async () => {
@@ -109,19 +110,20 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
 
   const openFolder = (id: string | null) => go(id ? `/library?folder=${id}` : '/library');
 
-  const itemMenu = (e: React.MouseEvent, t: Target) => {
+  const itemMenu = (e: React.MouseEvent, it: Target) => {
     e.stopPropagation();
     e.preventDefault();
     const items: MenuItem[] = [];
-    if (t.type === 'doc') {
+    if (it.type === 'doc') {
       items.push(
-        { label: 'Générer un QCM', icon: 'sparkle', onClick: () => setGen({ docId: t.id, kind: 'qcm' }) },
-        { label: 'Générer des flashcards', icon: 'cards', onClick: () => setGen({ docId: t.id, kind: 'flash' }) },
+        { label: t('Générer un QCM'), icon: 'sparkle', onClick: () => setGen({ docId: it.id, kind: 'qcm' }) },
+        { label: t('Générer des flashcards'), icon: 'cards', onClick: () => setGen({ docId: it.id, kind: 'flash' }) },
+        { label: t('Résumer le cours'), icon: 'book', onClick: () => go(`/summary/${it.id}`) },
       );
     }
-    items.push({ label: 'Renommer', icon: 'edit', onClick: () => setRename(t) }, { label: 'Déplacer', icon: 'move', onClick: () => setMove(t) });
-    if (t.type !== 'folder') items.push({ label: 'Étiquettes', icon: 'tag', onClick: () => setTagsFor(t) });
-    menu.open(e, [...items, { label: 'Supprimer', icon: 'trash', onClick: () => setDel(t), danger: true }]);
+    items.push({ label: t('Renommer'), icon: 'edit', onClick: () => setRename(it) }, { label: t('Déplacer'), icon: 'move', onClick: () => setMove(it) });
+    if (it.type !== 'folder') items.push({ label: t('Étiquettes'), icon: 'tag', onClick: () => setTagsFor(it) });
+    menu.open(e, [...items, { label: t('Supprimer'), icon: 'trash', onClick: () => setDel(it), danger: true }]);
   };
 
   const doRename = async (name: string) => {
@@ -135,7 +137,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
     if (move.type === 'folder') await db.folders.update(move.id, { parentId: dest });
     else if (move.type === 'doc') await db.docs.update(move.id, { folderId: dest });
     else await db.decks.update(move.id, { folderId: dest });
-    toast('Déplacé.', 'ok');
+    toast(t('Déplacé.'), 'ok');
     setMove(null);
   };
   const doDelete = async () => {
@@ -143,7 +145,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
     if (del.type === 'folder') await deleteFolderDeep(del.id);
     else if (del.type === 'doc') await deleteDoc(del.id);
     else await deleteDeck(del.id);
-    toast('Supprimé.', 'ok');
+    toast(t('Supprimé.'), 'ok');
     setDel(null);
   };
   const doTags = async (v: string) => {
@@ -162,9 +164,9 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
     <div className="page">
       <div className="head">
         <div style={{ flex: 1, minWidth: 200 }}>
-          <h1>{tag ? `#${tag}` : current ? current.name : 'Mon classeur'}</h1>
-          <nav className="crumbs" aria-label="Fil d'Ariane">
-            <button onClick={() => openFolder(null)}>Classeur</button>
+          <h1>{tag ? `#${tag}` : current ? current.name : t('Mon classeur')}</h1>
+          <nav className="crumbs" aria-label={t("Fil d'Ariane")}>
+            <button onClick={() => openFolder(null)}>{t('Classeur')}</button>
             {crumbs.map((c) => (
               <span key={c.id}>
                 › <button onClick={() => openFolder(c.id)}>{c.name}</button>
@@ -174,11 +176,11 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
         </div>
         {!tag && (
           <button className="btn" onClick={() => setNewFolder(true)}>
-            <Icon name="plus" /> Nouveau dossier
+            <Icon name="plus" /> {t('Nouveau dossier')}
           </button>
         )}
         <button className="btn primary" onClick={async () => importMany(await pickFiles(ACCEPT), tag ? null : folderId)}>
-          <Icon name="upload" /> Importer des fichiers
+          <Icon name="upload" /> {t('Importer des fichiers')}
         </button>
       </div>
 
@@ -191,21 +193,21 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
         }}
       >
         <Icon name="search" />
-        <input className="input" type="search" placeholder="Rechercher dans tous tes cours, notes et cartes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher" />
+        <input className="input" type="search" placeholder={t('Rechercher dans tous tes cours, notes et cartes…')} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t('Rechercher')} />
       </form>
 
       <div className="row" style={{ marginBottom: 6, alignItems: 'flex-start' }}>
         <div className="chips" style={{ flex: 1, marginBottom: 0 }}>
-          {allTags?.map((t) => (
-            <button key={t} className={`chip ${t === tag ? 'on' : ''}`} onClick={() => go(t === tag ? '/library' : `/library?tag=${encodeURIComponent(t)}`)}>
-              #{t}
+          {allTags?.map((tg) => (
+            <button key={tg} className={`chip ${tg === tag ? 'on' : ''}`} onClick={() => go(tg === tag ? '/library' : `/library?tag=${encodeURIComponent(tg)}`)}>
+              #{tg}
             </button>
           ))}
         </div>
         {!empty && (
-          <div className="seg" role="group" aria-label="Trier">
-            <button className={sort === 'recent' ? 'on' : ''} onClick={() => setSort('recent')}>Récents</button>
-            <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>A à Z</button>
+          <div className="seg" role="group" aria-label={t('Trier')}>
+            <button className={sort === 'recent' ? 'on' : ''} onClick={() => setSort('recent')}>{t('Récents')}</button>
+            <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>{t('A à Z')}</button>
           </div>
         )}
       </div>
@@ -213,11 +215,11 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
       {empty && (
         <div className="empty">
           <EmptyArt kind="folder" />
-          <b>{tag ? 'Rien avec cette étiquette' : current ? 'Ce dossier est vide' : 'Ton classeur est vide'}</b>
-          <span>Importe un PDF, un document Word, un texte ou une image. Tu peux aussi les glisser ici.</span>
+          <b>{tag ? t('Rien avec cette étiquette') : current ? t('Ce dossier est vide') : t('Ton classeur est vide')}</b>
+          <span>{t('Importe un PDF, un document Word, un texte ou une image. Tu peux aussi les glisser ici.')}</span>
           {!tag && (
             <button className="btn primary" style={{ marginTop: 10 }} onClick={async () => importMany(await pickFiles(ACCEPT), folderId)}>
-              <Icon name="upload" /> Importer des fichiers
+              <Icon name="upload" /> {t('Importer des fichiers')}
             </button>
           )}
         </div>
@@ -225,7 +227,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
 
       {!!sub.length && (
         <>
-          <h2>Dossiers <span className="count">{sub.length}</span></h2>
+          <h2>{t('Dossiers')} <span className="count">{sub.length}</span></h2>
           <div className="grid">
             {sub.map((f) => (
               <FolderCard
@@ -241,7 +243,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
       )}
       {!!docs?.length && (
         <>
-          <h2>Documents <span className="count">{docs.length}</span></h2>
+          <h2>{t('Documents')} <span className="count">{docs.length}</span></h2>
           <div className="grid">
             {docs.sort(byName).map((d) => (
               <DocCard key={d.id} doc={d} onMenu={(e) => itemMenu(e, { type: 'doc', id: d.id, name: d.name, tags: d.tags })} />
@@ -251,7 +253,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
       )}
       {!!decks?.length && (
         <>
-          <h2>QCM et flashcards <span className="count">{decks.length}</span></h2>
+          <h2>{t('QCM et flashcards')} <span className="count">{decks.length}</span></h2>
           <div className="grid">
             {decks.sort(byName).map((d) => (
               <DeckCard key={d.id} deck={d} onMenu={(e) => itemMenu(e, { type: 'deck', id: d.id, name: d.name, tags: d.tags })} />
@@ -260,41 +262,41 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
         </>
       )}
 
-      {drag && <div className="drop">Dépose tes fichiers pour les importer ici</div>}
+      {drag && <div className="drop">{t('Dépose tes fichiers pour les importer ici')}</div>}
       {menu.node}
 
       <PromptDialog
         open={newFolder}
-        title="Nouveau dossier"
-        label="Nom"
-        confirm="Créer"
+        title={t('Nouveau dossier')}
+        label={t('Nom')}
+        confirm={t('Créer')}
         onClose={() => setNewFolder(false)}
         onSubmit={async (name) => {
           await db.folders.add({ id: uid(), parentId: folderId, name, createdAt: Date.now() });
           setNewFolder(false);
         }}
       />
-      <PromptDialog open={!!rename} title="Renommer" label="Nouveau nom" initial={rename?.name} onClose={() => setRename(null)} onSubmit={doRename} />
+      <PromptDialog open={!!rename} title={t('Renommer')} label={t('Nouveau nom')} initial={rename?.name} onClose={() => setRename(null)} onSubmit={doRename} />
       <PromptDialog
         open={!!tagsFor}
-        title="Étiquettes"
-        label="Séparées par des virgules (ex. : anatomie, partiel, s1)"
+        title={t('Étiquettes')}
+        label={t('Séparées par des virgules (ex. : anatomie, partiel, s1)')}
         initial={tagsFor?.tags?.join(', ')}
         onClose={() => setTagsFor(null)}
         onSubmit={doTags}
       />
-      <FolderPicker open={!!move} title={`Déplacer « ${move?.name ?? ''} »`} exclude={move?.type === 'folder' ? move.id : undefined} onClose={() => setMove(null)} onPick={doMove} />
+      <FolderPicker open={!!move} title={t('Déplacer « {name} »', { name: move?.name ?? '' })} exclude={move?.type === 'folder' ? move.id : undefined} onClose={() => setMove(null)} onPick={doMove} />
       <ConfirmDialog
         open={!!del}
-        title="Supprimer ?"
+        title={t('Supprimer ?')}
         text={
           del?.type === 'folder'
-            ? `« ${del.name} » et tout son contenu (sous-dossiers, documents, paquets) seront supprimés.`
+            ? t('« {name} » et tout son contenu (sous-dossiers, documents, paquets) seront supprimés.', { name: del.name })
             : del?.type === 'doc'
-              ? `« ${del?.name} » et ses surlignages seront supprimés. Les QCM et flashcards générés sont conservés.`
-              : `« ${del?.name} » et sa progression seront supprimés.`
+              ? t('« {name} » et ses surlignages seront supprimés. Les QCM et flashcards générés sont conservés.', { name: del.name })
+              : t('« {name} » et sa progression seront supprimés.', { name: del?.name ?? '' })
         }
-        confirm="Supprimer"
+        confirm={t('Supprimer')}
         onClose={() => setDel(null)}
         onConfirm={doDelete}
       />

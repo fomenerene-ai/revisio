@@ -9,8 +9,10 @@ import { Icon, PromptDialog, go, toast } from '../../ui/kit';
 import { GenerateDialog } from '../generate/GenerateDialog';
 import { PdfPages } from './PdfView';
 import { markSegments, toPageRects } from './highlight';
+import { t, tk } from '../../i18n';
 
 const COLORS: HighlightColor[] = ['yellow', 'green', 'blue', 'pink'];
+const COLOR_NAME: Record<HighlightColor, string> = { yellow: tk('jaune'), green: tk('vert'), blue: tk('bleu'), pink: tk('rose') };
 
 interface Pending {
   page: number;
@@ -54,7 +56,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
         setBase({ w: v.width, h: v.height });
         setPdf(opened);
       } catch {
-        toast('Impossible d’ouvrir ce PDF.', 'error');
+        toast(t('Impossible d’ouvrir ce PDF.'), 'error');
       }
     })();
     return () => {
@@ -134,7 +136,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
       const endEl = (range.endContainer instanceof Element ? range.endContainer : range.endContainer.parentElement) as Element | null;
       if (endEl?.closest('p[data-para]') !== p) {
         setPending(null);
-        toast('Sélectionne un passage à l’intérieur d’un seul paragraphe.', 'info', 2500);
+        toast(t('Sélectionne un passage à l’intérieur d’un seul paragraphe.'), 'info', 2500);
         return;
       }
       const raw = sel.toString().trim();
@@ -181,7 +183,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
 
   const addCard = async (front: string) => {
     if (!cardFrom || !doc) return;
-    const name = `Mes cartes · ${doc.name}`;
+    const name = `${t('Mes cartes')} · ${doc.name}`;
     let deck = await db.decks.where('docId').equals(docId).filter((d) => d.kind === 'flash' && d.name === name).first();
     if (!deck) {
       deck = { id: uid(), name, kind: 'flash', folderId: doc.folderId, docId, tags: [...doc.tags], createdAt: Date.now() };
@@ -199,7 +201,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
       sourcePage: cardFrom.page,
       createdAt: Date.now(),
     });
-    toast(`Carte ajoutée à « ${name} ».`, 'ok');
+    toast(t('Carte ajoutée à « {name} ».', { name }), 'ok');
     setCardFrom(null);
   };
 
@@ -209,7 +211,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
   if (doc === null || !doc) {
     return (
       <div className="page empty">
-        Document introuvable. <button className="btn" onClick={() => go('/library')}>Retour</button>
+        Document introuvable. <button className="btn" onClick={() => go('/library')}>{t('Retour')}</button>
       </div>
     );
   }
@@ -219,7 +221,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
   return (
     <div className="reader">
       <div className="reader-bar">
-        <button className="btn icon ghost" aria-label="Retour" onClick={() => history.length > 1 ? history.back() : go(doc.folderId ? `/library?folder=${doc.folderId}` : '/library')}>
+        <button className="btn icon ghost" aria-label={t('Retour')} onClick={() => history.length > 1 ? history.back() : go(doc.folderId ? `/library?folder=${doc.folderId}` : '/library')}>
           <Icon name="back" />
         </button>
         <span className="title">{doc.name}</span>
@@ -233,24 +235,27 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
               if (v >= 1 && v <= doc.pageCount) scrollToPage(v);
             }}
           >
-            <span>Page</span>
-            <input key={page} name="p" className="input" defaultValue={page} inputMode="numeric" aria-label="Aller à la page" />
-            <span>sur {doc.pageCount}</span>
+            <span>{t('Page')}</span>
+            <input key={page} name="p" className="input" defaultValue={page} inputMode="numeric" aria-label={t('Aller à la page')} />
+            <span>{t('sur {n}', { n: doc.pageCount })}</span>
           </form>
         )}
         <div className="group">
-        <button className="btn icon ghost" aria-label="Dézoomer" onClick={() => setScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}>
+        <button className="btn icon ghost" aria-label={t('Dézoomer')} onClick={() => setScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}>
           <Icon name="zoomOut" />
         </button>
-        <button className="btn icon ghost" aria-label="Zoomer" onClick={() => setScale((s) => Math.min(3, +(s + 0.15).toFixed(2)))}>
+        <button className="btn icon ghost" aria-label={t('Zoomer')} onClick={() => setScale((s) => Math.min(3, +(s + 0.15).toFixed(2)))}>
           <Icon name="zoomIn" />
         </button>
         </div>
-        <button className={`btn icon ${side ? 'soft' : 'ghost'}`} aria-label="Surlignages et notes" onClick={() => setSide((v) => !v)}>
+        <button className={`btn icon ${side ? 'soft' : 'ghost'}`} aria-label={t('Surlignages et notes')} onClick={() => setSide((v) => !v)}>
           <Icon name="note" />
         </button>
+        <button className="btn" onClick={() => go(`/summary/${docId}`)} disabled={doc.kind === 'image'}>
+          <Icon name="book" /> {t('Résumer')}
+        </button>
         <button className="btn primary" onClick={() => setGen(true)} disabled={doc.kind === 'image'}>
-          <Icon name="sparkle" /> Générer
+          <Icon name="sparkle" /> {t('Générer')}
         </button>
       </div>
 
@@ -259,7 +264,7 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
           {doc.kind === 'pdf' && pdf && base && width > 0 && (
             <PdfPages pdf={pdf} scale={scale} width={width} baseSize={base} highlights={highlights} onVisible={onVisible} onHighlightClick={(h) => (setActive(h), setSide(true))} />
           )}
-          {doc.kind === 'pdf' && !pdf && <div className="empty">Ouverture…</div>}
+          {doc.kind === 'pdf' && !pdf && <div className="empty">{t('Ouverture…')}</div>}
           {(doc.kind === 'text' || doc.kind === 'docx') && (
             <div className="text-doc" style={{ fontSize: 18 * scale }}>
               {textPages.map((tp) => (
@@ -282,19 +287,19 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
                   ))}
                 </section>
               ))}
-              {doc.kind === 'docx' && <p className="muted small">Affichage du texte du document Word (mise en forme simplifiée).</p>}
+              {doc.kind === 'docx' && <p className="muted small">{t('Affichage du texte du document Word (mise en forme simplifiée).')}</p>}
             </div>
           )}
           {doc.kind === 'image' && blob && <ImageDoc blob={blob} scale={scale} />}
         </div>
 
         {side && (
-          <aside className="side" aria-label="Surlignages et notes">
+          <aside className="side" aria-label={t('Surlignages et notes')}>
             <div className="row" style={{ marginBottom: 12 }}>
-              <b style={{ fontSize: 17 }}>Mes annotations</b>
+              <b style={{ fontSize: 17 }}>{t('Mes annotations')}</b>
               <span className="tag" style={{ margin: 0 }}>{highlights.length}</span>
               <span className="spacer" />
-              <button className="btn icon ghost" aria-label="Fermer" onClick={() => setSide(false)}>
+              <button className="btn icon ghost" aria-label={t('Fermer')} onClick={() => setSide(false)}>
                 <Icon name="close" />
               </button>
             </div>
@@ -309,8 +314,8 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
             {!sortedHl.length && (
               <div className="empty" style={{ padding: '24px 8px' }}>
                 <span className="kpi"><span className="ic c-sun"><Icon name="edit" /></span></span>
-                <b style={{ fontSize: 16 }}>Aucune annotation</b>
-                <span className="small">Sélectionne du texte pour le surligner, l'annoter ou en faire une flashcard.</span>
+                <b style={{ fontSize: 16 }}>{t('Aucune annotation')}</b>
+                <span className="small">{t("Sélectionne du texte pour le surligner, l'annoter ou en faire une flashcard.")}</span>
               </div>
             )}
             <div className="stack">
@@ -329,22 +334,22 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
       {pending && (
         <div className="selbar" style={{ left: Math.max(8, pending.x), top: pending.y }} onMouseDown={(e) => e.preventDefault()}>
           {COLORS.map((c) => (
-            <button key={c} className={`swatch ${c}`} aria-label={`Surligner en ${c}`} onClick={() => saveHighlight(c)} />
+            <button key={c} className={`swatch ${c}`} aria-label={t('Surligner en {c}', { c: t(COLOR_NAME[c]) })} onClick={() => saveHighlight(c)} />
           ))}
-          <button className="btn icon" aria-label="Surligner et annoter" onClick={() => saveHighlight('yellow', true)}>
+          <button className="btn icon" aria-label={t('Surligner et annoter')} onClick={() => saveHighlight('yellow', true)}>
             <Icon name="note" />
           </button>
           <button className="btn" onClick={() => (setCardFrom(pending), setPending(null))}>
-            + Carte
+            {t('+ Carte')}
           </button>
         </div>
       )}
 
       <PromptDialog
         open={!!cardFrom}
-        title="Nouvelle flashcard"
-        label={`Recto (question). Verso : « ${(cardFrom?.text ?? '').slice(0, 120)}${(cardFrom?.text.length ?? 0) > 120 ? '…' : ''} »`}
-        confirm="Ajouter"
+        title={t('Nouvelle flashcard')}
+        label={t('Recto (question). Verso : « {text} »', { text: `${(cardFrom?.text ?? '').slice(0, 120)}${(cardFrom?.text.length ?? 0) > 120 ? '…' : ''}` })}
+        confirm={t('Ajouter')}
         onClose={() => setCardFrom(null)}
         onSubmit={addCard}
       />
@@ -357,16 +362,16 @@ function HighlightEditor({ h, onClose, onCard }: { h: Highlight; onClose: () => 
   const [note, setNote] = useState(h.note);
   return (
     <div className="card stack" style={{ marginBottom: 12, padding: 12 }}>
-      <div className="small muted">Page {h.page}</div>
+      <div className="small muted">{t('Page {n}', { n: h.page })}</div>
       <div style={{ fontSize: 14 }}>{h.text}</div>
       <div className="row">
         {COLORS.map((c) => (
-          <button key={c} className={`swatch ${c}`} style={{ outline: c === h.color ? '3px solid var(--text)' : undefined }} aria-label={c} onClick={() => db.highlights.update(h.id, { color: c })} />
+          <button key={c} className={`swatch ${c}`} style={{ outline: c === h.color ? '3px solid var(--text)' : undefined }} aria-label={t(COLOR_NAME[c])} onClick={() => db.highlights.update(h.id, { color: c })} />
         ))}
       </div>
-      <textarea className="input" placeholder="Ta note…" value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => db.highlights.update(h.id, { note })} />
+      <textarea className="input" placeholder={t('Ta note…')} value={note} onChange={(e) => setNote(e.target.value)} onBlur={() => db.highlights.update(h.id, { note })} />
       <div className="row">
-        <button className="btn" onClick={onCard}>+ Carte</button>
+        <button className="btn" onClick={onCard}>{t('+ Carte')}</button>
         <button
           className="btn danger"
           onClick={async () => {
@@ -374,7 +379,7 @@ function HighlightEditor({ h, onClose, onCard }: { h: Highlight; onClose: () => 
             onClose();
           }}
         >
-          Supprimer
+          {t('Supprimer')}
         </button>
         <span className="spacer" />
         <button
@@ -384,7 +389,7 @@ function HighlightEditor({ h, onClose, onCard }: { h: Highlight; onClose: () => 
             onClose();
           }}
         >
-          OK
+          {t('OK')}
         </button>
       </div>
     </div>

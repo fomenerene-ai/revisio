@@ -111,6 +111,20 @@ export interface Exam {
   durationMs: number;
 }
 
+export type SummaryKind = 'court' | 'fiche';
+export type Lang = 'fr' | 'en';
+
+export interface Summary {
+  id: string;
+  docId: string;
+  kind: SummaryKind;
+  lang: Lang;
+  title: string;
+  markdown: string;
+  model: string;
+  createdAt: number;
+}
+
 export interface Setting {
   key: string;
   value: unknown;
@@ -127,6 +141,7 @@ class RevisioDB extends Dexie {
   reviews!: Table<Review, number>;
   exams!: Table<Exam, number>;
   settings!: Table<Setting, string>;
+  summaries!: Table<Summary, string>;
 
   constructor() {
     super('revisio');
@@ -141,6 +156,10 @@ class RevisioDB extends Dexie {
       reviews: '++id, cardId, deckId, ts',
       exams: '++id, deckId, ts',
       settings: 'key',
+    });
+    // v2 : résumés de cours (aucune donnée existante à migrer).
+    this.version(2).stores({
+      summaries: 'id, docId, createdAt',
     });
   }
 }
@@ -183,8 +202,9 @@ export async function deleteFolderDeep(folderId: string): Promise<void> {
 }
 
 export async function deleteDoc(docId: string): Promise<void> {
-  await db.transaction('rw', [db.docs, db.blobs, db.pages, db.highlights, db.decks], async () => {
+  await db.transaction('rw', [db.docs, db.blobs, db.pages, db.highlights, db.decks, db.summaries], async () => {
     await db.docs.delete(docId);
+    await db.summaries.where('docId').equals(docId).delete();
     await db.blobs.delete(docId);
     await db.pages.where('docId').equals(docId).delete();
     await db.highlights.where('docId').equals(docId).delete();

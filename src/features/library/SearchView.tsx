@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { db } from '../../lib/db';
 import { findAll, norm, type Snippet } from '../../lib/text';
 import { EmptyArt, Icon, go } from '../../ui/kit';
+import { t } from '../../i18n';
 
 interface Hit {
   docId: string;
@@ -60,18 +61,18 @@ export function SearchView({ q }: { q: string }) {
           go(`/search?q=${encodeURIComponent(value.trim())}`);
         }}
       >
-        <button type="button" className="btn icon ghost" aria-label="Retour" onClick={() => go('/library')}>
+        <button type="button" className="btn icon ghost" aria-label={t('Retour')} onClick={() => go('/library')}>
           <Icon name="back" />
         </button>
-        <input className="input" style={{ flex: 1, minHeight: 52, borderRadius: 16 }} type="search" autoFocus placeholder="Rechercher…" value={value} onChange={(e) => setValue(e.target.value)} />
-        <button className="btn primary">Chercher</button>
+        <input className="input" style={{ flex: 1, minHeight: 52, borderRadius: 16 }} type="search" autoFocus placeholder={t('Rechercher…')} value={value} onChange={(e) => setValue(e.target.value)} />
+        <button className="btn primary">{t('Chercher')}</button>
       </form>
-      {hits === null && <p className="muted">Recherche…</p>}
+      {hits === null && <p className="muted">{t('Recherche…')}</p>}
       {hits && !hits.length && !cards.length && q && (
         <div className="empty">
           <EmptyArt kind="search" />
-          <b>Aucun résultat pour « {q} »</b>
-          <span>Vérifie l'orthographe ou essaie un mot plus court. Les accents et majuscules sont ignorés.</span>
+          <b>{t('Aucun résultat pour « {q} »', { q })}</b>
+          <span>{t("Vérifie l'orthographe ou essaie un mot plus court. Les accents et majuscules sont ignorés.")}</span>
         </div>
       )}
       {hits && hits.length > 0 && (
