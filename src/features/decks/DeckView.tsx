@@ -15,6 +15,16 @@ export function DeckView({ deckId }: { deckId: string }) {
   const exams = useLiveQuery(() => db.exams.where('deckId').equals(deckId).reverse().sortBy('ts'), [deckId]);
   const [edit, setEdit] = useState<Card | null>(null);
   const [del, setDel] = useState(false);
+  // Réponses masquées par défaut : la liste sert aussi à se tester sans tricher.
+  const [showAll, setShowAll] = useState(false);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const toggle = (id: string) =>
+    setRevealed((r) => {
+      const n = new Set(r);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   if (deck === undefined) return null;
   if (!deck) return <div className="page empty">Paquet introuvable.</div>;
@@ -92,30 +102,49 @@ export function DeckView({ deckId }: { deckId: string }) {
         )}
       </div>
 
-      <h2>{isQcm ? 'Questions' : 'Cartes'} <span className="count">{cards?.length ?? 0}</span></h2>
+      <h2>
+        {isQcm ? 'Questions' : 'Cartes'} <span className="count">{cards?.length ?? 0}</span>
+        <span className="spacer" />
+        <button className={`btn ${showAll ? 'soft' : ''}`} style={{ fontSize: 15 }} onClick={() => (setShowAll((v) => !v), setRevealed(new Set()))}>
+          <Icon name={showAll ? 'close' : 'ok'} /> {showAll ? 'Masquer les réponses' : 'Afficher les réponses'}
+        </button>
+      </h2>
+      {!showAll && !!cards?.length && <p className="muted small" style={{ marginTop: -6 }}>Les réponses sont masquées. Touche une {isQcm ? 'question' : 'carte'} pour voir la sienne.</p>}
       <div className="stack">
-        {cards?.map((c, i) => (
-          <div key={c.id} className="card" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setEdit(c)}>
+        {cards?.map((c, i) => {
+          const open = showAll || revealed.has(c.id);
+          return (
+          <div key={c.id} className="card" role="button" tabIndex={0} aria-expanded={open} style={{ cursor: 'pointer' }} onClick={() => toggle(c.id)} onKeyDown={(e) => e.key === 'Enter' && toggle(c.id)}>
             <div className="row" style={{ alignItems: 'flex-start' }}>
               <span className="q-num">{i + 1}</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>{c.front}</div>
                 {isQcm ? (
                   <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                    {c.options.map((o, k) => (
-                      <li key={k} style={{ color: c.correct.includes(k) ? 'var(--ok)' : undefined, fontWeight: c.correct.includes(k) ? 800 : 600 }}>
-                        {L(k)}. {o}
-                      </li>
-                    ))}
+                    {c.options.map((o, k) => {
+                      const good = open && c.correct.includes(k);
+                      return (
+                        <li key={k} style={{ color: good ? 'var(--ok)' : undefined, fontWeight: good ? 800 : 600 }}>
+                          {L(k)}. {o}
+                        </li>
+                      );
+                    })}
                   </ul>
-                ) : (
+                ) : open ? (
                   <div className="muted" style={{ marginTop: 4 }}>{c.back}</div>
+                ) : (
+                  <div className="muted small" style={{ marginTop: 4 }}>Réponse masquée</div>
                 )}
+                {isQcm && open && c.explanation && <div className="muted small" style={{ marginTop: 6 }}>{c.explanation}</div>}
               </div>
               {c.sourcePage && <span className="tag">p. {c.sourcePage}</span>}
+              <button className="btn icon ghost" aria-label={`Modifier ${isQcm ? 'la question' : 'la carte'} ${i + 1}`} onClick={(e) => (e.stopPropagation(), setEdit(c))}>
+                <Icon name="edit" />
+              </button>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {edit && <CardEditor card={edit} isQcm={isQcm} onClose={() => setEdit(null)} />}

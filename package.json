@@ -1,7 +1,7 @@
 {
   "name": "revisio",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Revisio : QCM et flashcards depuis tes PDF, lecteur et classeur, hors ligne",
   "scripts": {
