@@ -17,6 +17,10 @@ génération, le texte des pages choisies part vers l'API Anthropic avec ta prop
 - **Génération par Claude** : QCM (4 propositions, une ou plusieurs bonnes réponses, explication)
   ou flashcards, sur une plage de pages ou sur tes seuls surlignages, avec niveau et consignes.
   Les PDF scannés (sans texte) sont envoyés tels quels : Claude lit les pages en image.
+- **Résumés par Claude** : cours entier, en résumé court ou en fiche de révision structurée, en français ou en anglais.
+  Affichage en direct pendant la rédaction, export PDF (impression), Markdown (.md) ou copie.
+- **Langues** : interface en français ou en anglais (Réglages › Langue) ; langue des résumés, QCM et
+  flashcards choisie à chaque génération, quelle que soit celle du cours.
 - **Révision espacée** : algorithme type SM-2 (À revoir, Difficile, Bien, Facile).
 - **Mode examen** : questions et propositions mélangées, chrono, temps limite, note sur 20, correction.
 - **Statistiques** : activité sur 30 jours, série, réussite, prévision à 7 jours, détail par dossier et par paquet.
@@ -65,12 +69,15 @@ Le parcours complet simule l'API Claude : aucune clé ni aucun crédit nécessai
 src/lib/db.ts            Schéma Dexie (dossiers, documents, pages, surlignages, paquets, cartes, révisions, examens)
 src/lib/importer.ts      Détection du format, extraction du texte par page (pdf.js, mammoth)
 src/lib/pdf.ts           Chargement paresseux de pdf.js, worker local
-src/lib/ai.ts            Génération Claude : sortie structurée (Zod), streaming, repli serveur, erreurs en clair
+src/lib/ai.ts            Génération Claude : QCM et flashcards (sortie structurée Zod), résumés (Markdown en streaming), langue, repli serveur, erreurs en clair
 src/lib/srs.ts           Répétition espacée
 src/lib/thumbs.ts        Vignettes (page 1 des PDF, images)
 src/ui/global.css        Système visuel : jetons clair/sombre, composants, animations
 src/lib/transfer.ts      Sauvegarde, partage, export Anki, import CSV
 src/features/home        Accueil (tableau de bord)
+src/features/summary     Résumés : génération, lecture, export
+src/i18n.ts, i18n-en.ts  Traduction : t('texte français'), dictionnaire anglais (test de complétude)
+src/ui/markdown.tsx      Rendu Markdown minimal et sûr des résumés
 src/features/library     Classeur, cartes (document avec vignette, dossier, paquet), recherche, choix de dossier
 src/features/reader      Lecteur PDF/texte/image, surlignage
 src/features/generate    Dialogue de génération

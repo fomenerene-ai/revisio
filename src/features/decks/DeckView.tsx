@@ -5,6 +5,7 @@ import { db, deleteDeck, uid, type Card } from '../../lib/db';
 import { newSrs } from '../../lib/srs';
 import { exportDeckAnki, exportDeckJson } from '../../lib/transfer';
 import { ConfirmDialog, Dialog, Icon, go, plural, relDate, toast } from '../../ui/kit';
+import { t } from '../../i18n';
 
 const L = (i: number) => String.fromCharCode(65 + i);
 
@@ -27,7 +28,7 @@ export function DeckView({ deckId }: { deckId: string }) {
     });
 
   if (deck === undefined) return null;
-  if (!deck) return <div className="page empty">Paquet introuvable.</div>;
+  if (!deck) return <div className="page empty">{t('Paquet introuvable.')}</div>;
   const now = Date.now();
   const due = cards?.filter((c) => c.due <= now).length ?? 0;
   const learned = cards?.filter((c) => c.reps > 0).length ?? 0;
@@ -49,7 +50,7 @@ export function DeckView({ deckId }: { deckId: string }) {
   return (
     <div className="page">
       <div className="head">
-        <button className="btn icon ghost" aria-label="Retour" onClick={() => go('/decks')}>
+        <button className="btn icon ghost" aria-label={t('Retour')} onClick={() => go('/decks')}>
           <Icon name="back" />
         </button>
         <div className={`ic ${isQcm ? 'c-violet' : 'c-orange'}`} style={{ width: 56, height: 56, borderRadius: 16, display: 'grid', placeItems: 'center' }}>
@@ -58,10 +59,10 @@ export function DeckView({ deckId }: { deckId: string }) {
         <div style={{ flex: 1, minWidth: 200 }}>
           <h1>{deck.name}</h1>
           <div className="muted small">
-            {isQcm ? 'QCM' : 'Flashcards'} · créé le {relDate(deck.createdAt)}
+            {isQcm ? t('QCM') : t('Flashcards')} · {t('créé le {date}', { date: relDate(deck.createdAt) })}
             {doc && (
               <>
-                {' · source : '}
+                {` · ${t('source :')} `}
                 <a href={`#/doc/${doc.id}`}>{doc.name}</a>
               </>
             )}
@@ -71,32 +72,32 @@ export function DeckView({ deckId }: { deckId: string }) {
 
       <div className="row" style={{ marginBottom: 16 }}>
         <button className="btn primary" disabled={!cards?.length} onClick={() => go(`/study/${deckId}`)}>
-          <Icon name="play" /> Réviser {due ? `(${due})` : ''}
+          <Icon name="play" /> {t('Réviser')} {due ? `(${due})` : ''}
         </button>
         {isQcm && (
           <button className="btn" disabled={!cards?.length} onClick={() => go(`/exam/${deckId}`)}>
-            <Icon name="timer" /> Mode examen
+            <Icon name="timer" /> {t('Mode examen')}
           </button>
         )}
         <button className="btn" onClick={() => setEdit(blank())}>
-          <Icon name="plus" /> Ajouter
+          <Icon name="plus" /> {t('Ajouter')}
         </button>
         <span className="spacer" />
-        <button className="btn" onClick={() => exportDeckJson(deckId)}><Icon name="share" /> Partager</button>
-        <button className="btn" onClick={() => exportDeckAnki(deckId)}><Icon name="download" /> Anki</button>
-        <button className="btn icon danger" aria-label="Supprimer le paquet" onClick={() => setDel(true)}><Icon name="trash" /></button>
+        <button className="btn" onClick={() => exportDeckJson(deckId)}><Icon name="share" /> {t('Partager')}</button>
+        <button className="btn" onClick={() => exportDeckAnki(deckId)}><Icon name="download" /> {t('Anki')}</button>
+        <button className="btn icon danger" aria-label={t('Supprimer le paquet')} onClick={() => setDel(true)}><Icon name="trash" /></button>
       </div>
 
       <div className="grid cols-4" style={{ marginBottom: 8 }}>
-        <div className="card kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{cards?.length ?? 0}</b><span>{isQcm ? 'questions' : 'cartes'}</span></div></div>
-        <div className="card kpi"><div className="ic c-coral"><Icon name="calendar" /></div><div><b>{due}</b><span>à revoir maintenant</span></div></div>
-        <div className="card kpi"><div className="ic c-mint"><Icon name="ok" /></div><div><b>{learned}</b><span>déjà vues</span></div></div>
+        <div className="card kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{cards?.length ?? 0}</b><span>{isQcm ? t('questions') : t('cartes')}</span></div></div>
+        <div className="card kpi"><div className="ic c-coral"><Icon name="calendar" /></div><div><b>{due}</b><span>{t('à revoir maintenant')}</span></div></div>
+        <div className="card kpi"><div className="ic c-mint"><Icon name="ok" /></div><div><b>{learned}</b><span>{t('déjà vues')}</span></div></div>
         {isQcm && (
           <div className="card kpi">
             <div className="ic c-sun"><Icon name="trophy" /></div>
             <div>
               <b>{exams?.[0] ? `${((exams[0].score / exams[0].total) * 20).toFixed(1)}/20` : '-'}</b>
-              <span>dernier examen{exams?.length ? ` (${plural(exams.length, 'essai', 'essais')})` : ''}</span>
+              <span>{t('dernier examen')}{exams?.length ? ` (${plural(exams.length, 'essai', 'essais')})` : ''}</span>
             </div>
           </div>
         )}
@@ -106,10 +107,10 @@ export function DeckView({ deckId }: { deckId: string }) {
         {isQcm ? 'Questions' : 'Cartes'} <span className="count">{cards?.length ?? 0}</span>
         <span className="spacer" />
         <button className={`btn ${showAll ? 'soft' : ''}`} style={{ fontSize: 15 }} onClick={() => (setShowAll((v) => !v), setRevealed(new Set()))}>
-          <Icon name={showAll ? 'close' : 'ok'} /> {showAll ? 'Masquer les réponses' : 'Afficher les réponses'}
+          <Icon name={showAll ? 'close' : 'ok'} /> {showAll ? t('Masquer les réponses') : t('Afficher les réponses')}
         </button>
       </h2>
-      {!showAll && !!cards?.length && <p className="muted small" style={{ marginTop: -6 }}>Les réponses sont masquées. Touche une {isQcm ? 'question' : 'carte'} pour voir la sienne.</p>}
+      {!showAll && !!cards?.length && <p className="muted small" style={{ marginTop: -6 }}>{isQcm ? t('Les réponses sont masquées. Touche une question pour voir la sienne.') : t('Les réponses sont masquées. Touche une carte pour voir la sienne.')}</p>}
       <div className="stack">
         {cards?.map((c, i) => {
           const open = showAll || revealed.has(c.id);
@@ -133,12 +134,12 @@ export function DeckView({ deckId }: { deckId: string }) {
                 ) : open ? (
                   <div className="muted" style={{ marginTop: 4 }}>{c.back}</div>
                 ) : (
-                  <div className="muted small" style={{ marginTop: 4 }}>Réponse masquée</div>
+                  <div className="muted small" style={{ marginTop: 4 }}>{t('Réponse masquée')}</div>
                 )}
                 {isQcm && open && c.explanation && <div className="muted small" style={{ marginTop: 6 }}>{c.explanation}</div>}
               </div>
               {c.sourcePage && <span className="tag">p. {c.sourcePage}</span>}
-              <button className="btn icon ghost" aria-label={`Modifier ${isQcm ? 'la question' : 'la carte'} ${i + 1}`} onClick={(e) => (e.stopPropagation(), setEdit(c))}>
+              <button className="btn icon ghost" aria-label={isQcm ? t('Modifier la question {n}', { n: i + 1 }) : t('Modifier la carte {n}', { n: i + 1 })} onClick={(e) => (e.stopPropagation(), setEdit(c))}>
                 <Icon name="edit" />
               </button>
             </div>
@@ -150,13 +151,13 @@ export function DeckView({ deckId }: { deckId: string }) {
       {edit && <CardEditor card={edit} isQcm={isQcm} onClose={() => setEdit(null)} />}
       <ConfirmDialog
         open={del}
-        title="Supprimer ce paquet ?"
-        text="Les cartes, la progression et les résultats d'examen seront supprimés."
-        confirm="Supprimer"
+        title={t('Supprimer ce paquet ?')}
+        text={t("Les cartes, la progression et les résultats d'examen seront supprimés.")}
+        confirm={t('Supprimer')}
         onClose={() => setDel(false)}
         onConfirm={async () => {
           await deleteDeck(deckId);
-          toast('Paquet supprimé.', 'ok');
+          toast(t('Paquet supprimé.'), 'ok');
           go('/decks');
         }}
       />
@@ -188,37 +189,37 @@ function CardEditor({ card, isQcm, onClose }: { card: Card; isQcm: boolean; onCl
 
   return (
     <Dialog open onClose={onClose}>
-      <h3>{isNew ? 'Nouvelle' : 'Modifier'} {isQcm ? 'question' : 'carte'}</h3>
+      <h3>{isNew ? (isQcm ? t('Nouvelle question') : t('Nouvelle carte')) : isQcm ? t('Modifier la question') : t('Modifier la carte')}</h3>
       <label className="field">
-        {isQcm ? 'Question' : 'Recto'}
+        {isQcm ? t('Question') : t('Recto')}
         <textarea className="input" value={c.front} onChange={(e) => setC({ ...c, front: e.target.value })} />
       </label>
       {isQcm ? (
         <>
-          <div className="muted small">Coche la ou les bonnes réponses.</div>
+          <div className="muted small">{t('Coche la ou les bonnes réponses.')}</div>
           {c.options.map((o, i) => (
             <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
               <input
                 type="checkbox"
                 style={{ width: 24, height: 24 }}
-                aria-label={`Proposition ${L(i)} correcte`}
+                aria-label={t('Proposition {l} correcte', { l: L(i) })}
                 checked={c.correct.includes(i)}
                 onChange={(e) => setC({ ...c, correct: e.target.checked ? [...c.correct, i].sort() : c.correct.filter((k) => k !== i) })}
               />
-              <input className="input" value={o} placeholder={`Proposition ${L(i)}`} onChange={(e) => setC({ ...c, options: c.options.map((x, k) => (k === i ? e.target.value : x)) })} />
+              <input className="input" value={o} placeholder={t('Proposition {l}', { l: L(i) })} onChange={(e) => setC({ ...c, options: c.options.map((x, k) => (k === i ? e.target.value : x)) })} />
             </div>
           ))}
           {c.options.length < 8 && (
-            <button className="btn" onClick={() => setC({ ...c, options: [...c.options, ''] })}>+ Proposition</button>
+            <button className="btn" onClick={() => setC({ ...c, options: [...c.options, ''] })}>{t('+ Proposition')}</button>
           )}
           <label className="field">
-            Explication
+            {t('Explication')}
             <textarea className="input" value={c.explanation} onChange={(e) => setC({ ...c, explanation: e.target.value })} />
           </label>
         </>
       ) : (
         <label className="field">
-          Verso
+          {t('Verso')}
           <textarea className="input" value={c.back} onChange={(e) => setC({ ...c, back: e.target.value })} />
         </label>
       )}
@@ -232,11 +233,11 @@ function CardEditor({ card, isQcm, onClose }: { card: Card; isQcm: boolean; onCl
               onClose();
             }}
           >
-            Supprimer
+            {t('Supprimer')}
           </button>
         )}
-        <button className="btn" onClick={onClose}>Annuler</button>
-        <button className="btn primary" disabled={!valid} onClick={save}>Enregistrer</button>
+        <button className="btn" onClick={onClose}>{t('Annuler')}</button>
+        <button className="btn primary" disabled={!valid} onClick={save}>{t('Enregistrer')}</button>
       </div>
     </Dialog>
   );

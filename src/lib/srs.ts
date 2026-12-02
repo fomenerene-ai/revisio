@@ -1,5 +1,6 @@
 // Répétition espacée, variante SM-2 à quatre boutons (proche d'Anki).
 import type { Srs } from './db';
+import { t } from '../i18n';
 
 export const DAY = 86_400_000;
 export type Grade = 0 | 1 | 2 | 3; // à revoir, difficile, bien, facile
@@ -32,10 +33,10 @@ export function schedule(s: Srs, grade: Grade, now = Date.now()): Srs {
 /** Libellé court de l'intervalle que produirait chaque note, affiché sous les boutons. */
 export function preview(s: Srs, grade: Grade): string {
   const next = schedule(s, grade, 0);
-  if (next.interval === 0) return '10 min';
-  if (next.interval < 30) return `${next.interval} j`;
-  if (next.interval < 365) return `${Math.round(next.interval / 30)} mois`;
-  return `${(next.interval / 365).toFixed(1)} an`;
+  if (next.interval === 0) return t('10 min');
+  if (next.interval < 30) return t('{n} j', { n: next.interval });
+  if (next.interval < 365) return t('{n} mois', { n: Math.round(next.interval / 30) });
+  return t('{n} an', { n: (next.interval / 365).toFixed(1) });
 }
 
 /** Note déduite d'une réponse QCM en révision espacée. */

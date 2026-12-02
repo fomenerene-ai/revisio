@@ -4,6 +4,7 @@ import { db, type Card } from '../../lib/db';
 import { preview, schedule, type Grade } from '../../lib/srs';
 import { shuffle } from '../../lib/text';
 import { Confetti, EmptyArt, Icon, go, plural } from '../../ui/kit';
+import { t } from '../../i18n';
 
 const L = (i: number) => String.fromCharCode(65 + i);
 const SESSION_MAX = 100;
@@ -23,7 +24,7 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
       let cards: Card[];
       if (deckId === 'all') {
         cards = await db.cards.where('due').belowOrEqual(now).toArray();
-        setTitle('Toutes les révisions');
+        setTitle(t('Toutes les révisions'));
       } else {
         const deck = await db.decks.get(deckId);
         setTitle(deck?.name ?? '');
@@ -79,26 +80,26 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
               <div className="ring lg" style={{ ['--p' as string]: pct, ['--c' as string]: pct >= 60 ? 'var(--ok)' : 'var(--warn)' }}>
                 <div>
                   <b>{pct} %</b>
-                  <span>réussite</span>
+                  <span>{t('réussite')}</span>
                 </div>
               </div>
-              <h1>{pct >= 80 ? 'Excellent travail !' : pct >= 60 ? 'Bien joué !' : 'Session terminée'}</h1>
+              <h1>{pct >= 80 ? t('Excellent travail !') : pct >= 60 ? t('Bien joué !') : t('Session terminée')}</h1>
               <p className="muted" style={{ margin: 0 }}>
-                {plural(total, 'réponse', 'réponses')} · {stats.ok} justes · {stats.ko} à retravailler. Les cartes ratées reviendront bientôt.
+                {t('{total} · {ok} justes · {ko} à retravailler. Les cartes ratées reviendront bientôt.', { total: plural(total, 'réponse', 'réponses'), ok: stats.ok, ko: stats.ko })}
               </p>
             </>
           ) : (
             <>
               <EmptyArt kind="done" />
-              <h1>Tout est à jour</h1>
-              <p className="muted" style={{ margin: 0 }}>Aucune carte à revoir pour l'instant. Reviens plus tard, ou entraîne-toi librement.</p>
+              <h1>{t('Tout est à jour')}</h1>
+              <p className="muted" style={{ margin: 0 }}>{t("Aucune carte à revoir pour l'instant. Reviens plus tard, ou entraîne-toi librement.")}</p>
             </>
           )}
           <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
-            <button className="btn" onClick={back}>Retour</button>
+            <button className="btn" onClick={back}>{t('Retour')}</button>
             {deckId !== 'all' && (
               <button className="btn primary" onClick={() => go(`/study/${deckId}?libre=1&t=${Date.now()}`)}>
-                <Icon name="refresh" /> Entraînement libre
+                <Icon name="refresh" /> {t('Entraînement libre')}
               </button>
             )}
           </div>
@@ -114,11 +115,11 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
   return (
     <div className="page study">
       <div className="study-top">
-        <button className="btn icon ghost" aria-label="Quitter" onClick={back}>
+        <button className="btn icon ghost" aria-label={t('Quitter')} onClick={back}>
           <Icon name="close" />
         </button>
         <b>{title}</b>
-        <span className="score-pill" aria-label={`${stats.ok} justes, ${stats.ko} fausses`}>
+        <span className="score-pill" aria-label={t('{ok} justes, {ko} fausses', { ok: stats.ok, ko: stats.ko })}>
           <span className="g">✓ {stats.ok}</span>
           <span className="r">✗ {stats.ko}</span>
           <span className="muted">{idx + 1}/{queue.length}</span>
@@ -131,7 +132,7 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
       {isQcm ? (
         <div className="stack">
           <div className="q-card">
-            <span className="tag" style={{ margin: '0 0 10px' }}>{multi ? 'Plusieurs réponses possibles' : 'Une seule réponse'}</span>
+            <span className="tag" style={{ margin: '0 0 10px' }}>{multi ? t('Plusieurs réponses possibles') : t('Une seule réponse')}</span>
             <div>{card.front}</div>
           </div>
           {card.options.map((o, i) => {
@@ -152,7 +153,7 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
             <div className={`explain ${isRight ? 'good' : 'bad'}`}>
               <span className="ic"><Icon name={isRight ? 'check' : 'close'} /></span>
               <div>
-                <b>{isRight ? 'Bonne réponse !' : `Pas tout à fait. Réponse : ${card.correct.map(L).join(', ')}`}</b>
+                <b>{isRight ? t('Bonne réponse !') : t('Pas tout à fait. Réponse : {r}', { r: card.correct.map(L).join(', ') })}</b>
                 {card.explanation && <div style={{ marginTop: 4 }}>{card.explanation}</div>}
                 {card.sourcePage && <SourceLink deckId={card.deckId} page={card.sourcePage} />}
               </div>
@@ -161,26 +162,26 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
           <div className="sticky-foot">
             {!shown ? (
               <button className="btn primary lg block" disabled={!picked.length} onClick={() => setShown(true)}>
-                Valider
+                {t('Valider')}
               </button>
             ) : (
               <button className={`btn lg block ${isRight ? 'primary' : 'sun'}`} onClick={() => next(isRight ? (fast ? 3 : 2) : 0, isRight)}>
-                Continuer
+                {t('Continuer')}
               </button>
             )}
           </div>
         </div>
       ) : (
         <>
-          <div key={idx} className={`flip ${shown ? 'shown' : ''}`} onClick={() => setShown(true)} role="button" tabIndex={0} aria-label={shown ? 'Réponse affichée' : 'Retourner la carte'}>
+          <div key={idx} className={`flip ${shown ? 'shown' : ''}`} onClick={() => setShown(true)} role="button" tabIndex={0} aria-label={shown ? t('Réponse affichée') : t('Retourner la carte')}>
             <div className="flip-inner">
               <div className="face front">
-                <span className="tag lbl">Question</span>
+                <span className="tag lbl">{t('Question')}</span>
                 <div>{card.front}</div>
-                <div className="hint">Touche la carte ou appuie sur <kbd>Espace</kbd></div>
+                <div className="hint">{t('Touche la carte ou appuie sur')} <kbd>{t('Espace')}</kbd></div>
               </div>
               <div className="face back">
-                <span className="tag done lbl">Réponse</span>
+                <span className="tag done lbl">{t('Réponse')}</span>
                 <div className="muted small" style={{ fontWeight: 700 }}>{card.front}</div>
                 <div>{card.back}</div>
                 {card.sourcePage && <SourceLink deckId={card.deckId} page={card.sourcePage} />}
@@ -190,18 +191,18 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
           {shown ? (
             <>
               <div className="grades">
-                {(['À revoir', 'Difficile', 'Bien', 'Facile'] as const).map((label, g) => (
+                {[t('À revoir'), t('Difficile'), t('Bien'), t('Facile')].map((label, g) => (
                   <button key={label} className={`btn g${g}`} onClick={() => next(g as Grade, g > 0)}>
                     {label}
                     <small>{preview(card, g as Grade)}</small>
                   </button>
                 ))}
               </div>
-              <p className="muted tiny" style={{ textAlign: 'center' }}>Raccourcis : <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></p>
+              <p className="muted tiny" style={{ textAlign: 'center' }}>{t('Raccourcis :')} <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></p>
             </>
           ) : (
             <button className="btn primary lg block" style={{ marginTop: 20 }} onClick={() => setShown(true)}>
-              Afficher la réponse
+              {t('Afficher la réponse')}
             </button>
           )}
         </>
@@ -218,7 +219,7 @@ function SourceLink({ deckId, page }: { deckId: string; page: number }) {
   if (!docId) return <div className="muted small" style={{ marginTop: 6 }}>Source : page {page}</div>;
   return (
     <div className="small" style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
-      <a href={`#/doc/${docId}?page=${page}`}>📖 Voir la page {page} du cours</a>
+      <a href={`#/doc/${docId}?page=${page}`}>📖 {t('Voir la page {n} du cours', { n: page })}</a>
     </div>
   );
 }

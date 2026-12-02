@@ -1,6 +1,7 @@
 // Sauvegarde complète, partage de paquets, export Anki (TSV) et import CSV.
 import { db, uid, type Card, type Deck } from './db';
 import { newSrs } from './srs';
+import { t } from '../i18n';
 
 const FORMAT = 'revisio-backup';
 const DECK_FORMAT = 'revisio-deck';
@@ -50,6 +51,7 @@ export async function exportBackup(withFiles: boolean): Promise<void> {
     reviews: await db.reviews.toArray(),
     exams: await db.exams.toArray(),
     settings: (await db.settings.toArray()).filter((s) => s.key !== 'apiKey'),
+    summaries: await db.summaries.toArray(),
   };
   parts.push(`{"format":"${FORMAT}","version":1,"date":"${today()}","tables":${JSON.stringify(tables)},"blobs":[`);
   if (withFiles) {
@@ -79,6 +81,7 @@ interface Backup {
     reviews: unknown[];
     exams: unknown[];
     settings: unknown[];
+    summaries?: unknown[]; // absent des sauvegardes antérieures à la 0.3.0
   };
   blobs: { id: string; type: string; data: string }[];
 }
@@ -89,29 +92,30 @@ export async function importBackup(file: File): Promise<string> {
   try {
     data = JSON.parse(await file.text()) as Backup;
   } catch {
-    throw new Error('Fichier illisible : ce n’est pas une sauvegarde Revisio.');
+    throw new Error(t('Fichier illisible : ce n’est pas une sauvegarde Revisio.'));
   }
-  if (data.format !== FORMAT) throw new Error('Ce fichier n’est pas une sauvegarde Revisio.');
-  const t = data.tables;
+  if (data.format !== FORMAT) throw new Error(t('Ce fichier n’est pas une sauvegarde Revisio.'));
+  const tb = data.tables;
   const apiKey = await db.settings.get('apiKey');
   await db.transaction('rw', db.tables, async () => {
     await Promise.all(db.tables.map((tb) => tb.clear()));
-    await db.folders.bulkAdd(t.folders as never[]);
-    await db.docs.bulkAdd(t.docs as never[]);
-    await db.pages.bulkAdd(t.pages as never[]);
-    await db.highlights.bulkAdd(t.highlights as never[]);
-    await db.decks.bulkAdd(t.decks as never[]);
-    await db.cards.bulkAdd(t.cards as never[]);
-    await db.reviews.bulkAdd(t.reviews as never[]);
-    await db.exams.bulkAdd(t.exams as never[]);
-    await db.settings.bulkAdd(t.settings as never[]);
+    await db.folders.bulkAdd(tb.folders as never[]);
+    await db.docs.bulkAdd(tb.docs as never[]);
+    await db.pages.bulkAdd(tb.pages as never[]);
+    await db.highlights.bulkAdd(tb.highlights as never[]);
+    await db.decks.bulkAdd(tb.decks as never[]);
+    await db.cards.bulkAdd(tb.cards as never[]);
+    await db.reviews.bulkAdd(tb.reviews as never[]);
+    await db.exams.bulkAdd(tb.exams as never[]);
+    await db.settings.bulkAdd(tb.settings as never[]);
+    await db.summaries.bulkAdd((tb.summaries ?? []) as never[]);
     if (apiKey) await db.settings.put(apiKey);
     for (const b of data.blobs) await db.blobs.add({ id: b.id, blob: base64ToBlob(b.data, b.type) });
   });
-  const missing = t.docs.length - data.blobs.length;
+  const missing = tb.docs.length - data.blobs.length;
   return missing > 0
-    ? `Sauvegarde restaurée. ${missing} fichier(s) non inclus : le texte reste consultable, pas l'original.`
-    : 'Sauvegarde restaurée.';
+    ? t('Sauvegarde restaurée. {n} fichier(s) non inclus : le texte reste consultable, pas l’original.', { n: missing })
+    : t('Sauvegarde restaurée.');
 }
 
 /** Paquet seul, pour le partager ou le réimporter ailleurs (progression remise à zéro). */
@@ -213,7 +217,7 @@ export async function importDeckFile(file: File, folderId: string | null): Promi
       deck: { name: string; kind: Deck['kind']; tags: string[] };
       cards: Partial<Card>[];
     };
-    if (data.format !== DECK_FORMAT) throw new Error('Ce fichier JSON n’est pas un paquet Revisio.');
+    if (data.format !== DECK_FORMAT) throw new Error(t('Ce fichier JSON n’est pas un paquet Revisio.'));
     deck = { id: deckId, name: data.deck.name, kind: data.deck.kind, tags: data.deck.tags ?? [], folderId, docId: null, createdAt: now };
     cards = data.cards.map((c, i) => mk(i, c));
   } else {
@@ -237,7 +241,7 @@ export async function importDeckFile(file: File, folderId: string | null): Promi
       });
     });
   }
-  if (!cards.length) throw new Error('Aucune carte trouvée dans ce fichier.');
+  if (!cards.length) throw new Error(t('Aucune carte trouvée dans ce fichier.'));
   await db.transaction('rw', [db.decks, db.cards], async () => {
     await db.decks.add(deck);
     await db.cards.bulkAdd(cards);

@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useState } from 'react';
 import { db, type Folder } from '../../lib/db';
 import { Dialog } from '../../ui/kit';
+import { t } from '../../i18n';
 
 function descendants(all: Folder[], id: string): Set<string> {
   const out = new Set([id]);
@@ -51,16 +52,16 @@ export function FolderPicker(props: {
           style={{ width: '100%', justifyContent: 'flex-start', background: sel === null ? 'var(--panel-2)' : undefined }}
           onClick={() => setSel(null)}
         >
-          🏠 Racine du classeur
+          {t('🏠 Racine du classeur')}
         </button>
         {render(null, 1)}
       </div>
       <div className="dlg-actions">
         <button className="btn" onClick={props.onClose}>
-          Annuler
+          {t('Annuler')}
         </button>
         <button className="btn primary" onClick={() => props.onPick(sel)}>
-          Déplacer ici
+          {t('Déplacer ici')}
         </button>
       </div>
     </Dialog>

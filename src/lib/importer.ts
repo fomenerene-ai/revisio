@@ -1,6 +1,7 @@
 // Import d'un fichier : détection du format, extraction du texte par page, stockage.
 import { db, uid, type Doc, type DocKind, type PageText } from './db';
 import { openPdf, pageText } from './pdf';
+import { t } from '../i18n';
 
 const PARAS_PER_PAGE = 12; // découpage des documents texte en « pages » logiques
 
@@ -45,7 +46,7 @@ export async function importFile(
   const kind = detectKind(file);
   if (!kind) {
     throw new ImportError(
-      `« ${file.name} » : format non pris en charge. Formats acceptés : PDF, DOCX, TXT, MD, images.`,
+      t('« {name} » : format non pris en charge. Formats acceptés : PDF, DOCX, TXT, MD, images.', { name: file.name }),
     );
   }
   const buf = await file.arrayBuffer();
@@ -57,10 +58,10 @@ export async function importFile(
     try {
       pdf = await openPdf(buf);
     } catch {
-      throw new ImportError(`« ${file.name} » : PDF illisible ou protégé par mot de passe.`);
+      throw new ImportError(t('« {name} » : PDF illisible ou protégé par mot de passe.', { name: file.name }));
     }
     for (let i = 1; i <= pdf.numPages; i++) {
-      if (i % 10 === 1) onProgress?.(`Lecture page ${i}/${pdf.numPages}`);
+      if (i % 10 === 1) onProgress?.(t('Lecture page {n}/{total}', { n: i, total: pdf.numPages }));
       pages.push(await pageText(pdf, i));
     }
     await pdf.loadingTask.destroy();
@@ -68,7 +69,7 @@ export async function importFile(
     try {
       pages = paginate(splitParagraphs(await docxText(buf)));
     } catch {
-      throw new ImportError(`« ${file.name} » : fichier Word illisible.`);
+      throw new ImportError(t('« {name} » : fichier Word illisible.', { name: file.name }));
     }
   } else if (kind === 'text') {
     pages = paginate(splitParagraphs(new TextDecoder().decode(buf)));

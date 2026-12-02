@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { db, type Card, type Deck } from '../../lib/db';
 import { shuffle } from '../../lib/text';
 import { Confetti, Icon, go } from '../../ui/kit';
+import { t } from '../../i18n';
 
 const L = (i: number) => String.fromCharCode(65 + i);
 
@@ -84,27 +85,27 @@ export function ExamView({ deckId }: { deckId: string }) {
           <div className="kpi">
             <div className="ic c-violet"><Icon name="timer" /></div>
             <div>
-              <h1 style={{ margin: 0 }}>Mode examen</h1>
-              <span>Conditions réelles : tout est mélangé, la correction arrive à la fin.</span>
+              <h1 style={{ margin: 0 }}>{t('Mode examen')}</h1>
+              <span>{t('Conditions réelles : tout est mélangé, la correction arrive à la fin.')}</span>
             </div>
           </div>
           <div className="row" style={{ alignItems: 'flex-end' }}>
             <label className="field" style={{ flex: 1, minWidth: 180 }}>
-              Questions (sur {all.length})
+              {t('Questions (sur {n})', { n: all.length })}
               <input className="input" type="number" min={1} max={all.length} value={setup.count} onChange={(e) => setSetup({ ...setup, count: Math.max(1, Math.min(all.length, +e.target.value || 1)) })} />
             </label>
             <label className="field" style={{ flex: 1, minWidth: 180 }}>
-              Temps limite
+              {t('Temps limite')}
               <select className="input" value={setup.minutes} onChange={(e) => setSetup({ ...setup, minutes: +e.target.value })}>
-                <option value={0}>Sans limite</option>
+                <option value={0}>{t('Sans limite')}</option>
                 {[5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => (
-                  <option key={m} value={m}>{m} minutes</option>
+                  <option key={m} value={m}>{t('{n} minutes', { n: m })}</option>
                 ))}
               </select>
             </label>
           </div>
           <button className="btn primary lg" disabled={!all.length} onClick={begin}>
-            <Icon name="play" /> Commencer l'examen
+            <Icon name="play" /> {t("Commencer l'examen")}
           </button>
         </div>
       </div>
@@ -115,13 +116,13 @@ export function ExamView({ deckId }: { deckId: string }) {
     <div className="page study">
       {done && done.score / qs.length >= 0.6 && <Confetti />}
       <div className="exam-bar">
-        <button className="btn icon ghost" aria-label="Quitter" onClick={() => go(`/deck/${deckId}`)}>
+        <button className="btn icon ghost" aria-label={t('Quitter')} onClick={() => go(`/deck/${deckId}`)}>
           <Icon name="close" />
         </button>
         <b style={{ flex: 1, fontSize: 17, fontWeight: 900 }}>{deck.name}</b>
         {!done && (
           <>
-            <span className="score-pill"><span className="muted">{answered}/{qs.length} répondues</span></span>
+            <span className="score-pill"><span className="muted">{t('{n}/{total} répondues', { n: answered, total: qs.length })}</span></span>
             <span className={`timer ${limit && limit - elapsed < 60_000 ? 'low' : ''}`}>
               <Icon name="clock" /> {limit ? fmt(Math.max(0, limit - elapsed)) : fmt(elapsed)}
             </span>
@@ -139,16 +140,16 @@ export function ExamView({ deckId }: { deckId: string }) {
           <div className="ring lg" style={{ ['--p' as string]: Math.round((done.score / qs.length) * 100), ['--c' as string]: done.score / qs.length >= 0.5 ? 'var(--ok)' : 'var(--bad)' }}>
             <div>
               <b>{((done.score / qs.length) * 20).toFixed(1)}</b>
-              <span>sur 20</span>
+              <span>{t('sur 20')}</span>
             </div>
           </div>
-          <h1>{done.score / qs.length >= 0.8 ? 'Brillant !' : done.score / qs.length >= 0.5 ? 'Examen réussi' : 'À retravailler'}</h1>
+          <h1>{done.score / qs.length >= 0.8 ? t('Brillant !') : done.score / qs.length >= 0.5 ? t('Examen réussi') : t('À retravailler')}</h1>
           <p className="muted" style={{ margin: 0 }}>
-            {done.score} bonnes réponses sur {qs.length} · {Math.round((done.score / qs.length) * 100)} % · en {fmt(done.ms)}
+            {t('{n} bonnes réponses sur {total} · {pct} % · en {time}', { n: done.score, total: qs.length, pct: Math.round((done.score / qs.length) * 100), time: fmt(done.ms) })}
           </p>
           <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
-            <button className="btn" onClick={() => go(`/deck/${deckId}`)}>Retour au paquet</button>
-            <button className="btn primary" onClick={begin}><Icon name="refresh" /> Recommencer</button>
+            <button className="btn" onClick={() => go(`/deck/${deckId}`)}>{t('Retour au paquet')}</button>
+            <button className="btn primary" onClick={begin}><Icon name="refresh" /> {t('Recommencer')}</button>
           </div>
         </div>
       )}
@@ -163,7 +164,7 @@ export function ExamView({ deckId }: { deckId: string }) {
               <div style={{ fontWeight: 800, fontSize: 18 }}>
                 <span className="q-num">{n + 1}</span>
                 {q.card.front}
-                {multi && <span className="muted small"> (plusieurs réponses)</span>}
+                {multi && <span className="muted small"> {t('(plusieurs réponses)')}</span>}
                 {done && <span style={{ color: right ? 'var(--ok)' : 'var(--bad)' }}> {right ? '✓' : '✗'}</span>}
               </div>
               {q.order.map((orig, pos) => {
@@ -196,7 +197,7 @@ export function ExamView({ deckId }: { deckId: string }) {
       {!done && (
         <div className="sticky-foot">
           <button className="btn primary lg block" onClick={finish}>
-            Terminer et corriger
+            {t('Terminer et corriger')}
           </button>
         </div>
       )}

@@ -1,13 +1,15 @@
 // Réglages : clé API Claude, modèle, thème, sauvegarde, stockage.
 import { useEffect, useState } from 'react';
-import { db, getSetting, setSetting } from '../../lib/db';
+import { db, getSetting, setSetting, type Lang } from '../../lib/db';
 import { DEFAULT_MODEL, MODELS, testKey } from '../../lib/ai';
 import { exportBackup, importBackup } from '../../lib/transfer';
 import { formatSize } from '../../lib/text';
 import { ConfirmDialog, Icon, pickFiles, toast, type IconName } from '../../ui/kit';
 import { applyTheme, type Theme } from '../../theme';
+import { LANG_LABEL, setLang, t, useLang } from '../../i18n';
 
 export function SettingsView() {
+  const lang = useLang();
   const [key, setKey] = useState('');
   const [saved, setSaved] = useState('');
   const [model, setModel] = useState(DEFAULT_MODEL);
@@ -35,25 +37,23 @@ export function SettingsView() {
 
   return (
     <div className="page" style={{ maxWidth: 760 }}>
-      <h1>Réglages</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Revisio fonctionne sans compte : tout reste sur ta tablette.</p>
+      <h1>{t('Réglages')}</h1>
+      <p className="muted" style={{ marginTop: 0 }}>{t('Revisio fonctionne sans compte : tout reste sur ta tablette.')}</p>
 
-      <h2><span className="kpi"><span className="ic c-violet" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="key" /></span></span>Claude (génération)</h2>
+      <h2><span className="kpi"><span className="ic c-violet" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="key" /></span></span>{t('Claude (génération)')}</h2>
       <div className="card stack">
         <p className="small muted" style={{ margin: 0 }}>
-          Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur cette tablette et n'est jamais
-          incluse dans les sauvegardes. Seul le texte des pages choisies est envoyé à Claude, au moment d'une génération. Chaque
-          génération est facturée sur ton compte Anthropic.
+          {t("Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur cette tablette et n'est jamais incluse dans les sauvegardes. Seul le texte des pages choisies est envoyé à Claude, au moment d'une génération. Chaque génération est facturée sur ton compte Anthropic.")}
         </p>
         <label className="field">
-          Clé API {saved && <span>(actuelle : {mask(saved)})</span>}
+          {t('Clé API')} {saved && <span>{t('(actuelle : {key})', { key: mask(saved) })}</span>}
           <input className="input" type="password" autoComplete="off" placeholder="sk-ant-…" value={key} onChange={(e) => setKey(e.target.value.trim())} />
         </label>
         <label className="field">
-          Modèle
+          {t('Modèle')}
           <select className="input" value={model} onChange={async (e) => (setModel(e.target.value), await setSetting('model', e.target.value))}>
             {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>{m.label}</option>
+              <option key={m.id} value={m.id}>{t(m.label)}</option>
             ))}
           </select>
         </label>
@@ -64,10 +64,10 @@ export function SettingsView() {
             onClick={async () => {
               await setSetting('apiKey', key);
               setSaved(key);
-              toast(key ? 'Clé enregistrée.' : 'Clé effacée.', 'ok');
+              toast(key ? t('Clé enregistrée.') : t('Clé effacée.'), 'ok');
             }}
           >
-            Enregistrer
+            {t('Enregistrer')}
           </button>
           <button
             className="btn"
@@ -83,32 +83,43 @@ export function SettingsView() {
               }
             }}
           >
-            {busy ? 'Test…' : 'Tester la clé'}
+            {busy ? t('Test…') : t('Tester la clé')}
           </button>
         </div>
       </div>
 
-      <h2><span className="kpi"><span className="ic c-sun" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="sun" /></span></span>Affichage</h2>
+      <h2><span className="kpi"><span className="ic c-pink" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="globe" /></span></span>{t('Langue')}</h2>
       <div className="card">
-        <div className="seg" role="radiogroup" aria-label="Thème">
+        <div className="seg" role="radiogroup" aria-label={t('Langue de l’interface')}>
+          {(['fr', 'en'] as Lang[]).map((l) => (
+            <button key={l} role="radio" aria-checked={lang === l} className={lang === l ? 'on' : ''} onClick={async () => (setLang(l), await setSetting('lang', l))}>
+              {LANG_LABEL[l]}
+            </button>
+          ))}
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>{t('Langue des menus et des textes de Revisio. La langue des résumés, QCM et flashcards se choisit à chaque génération.')}</p>
+      </div>
+
+      <h2><span className="kpi"><span className="ic c-sun" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="sun" /></span></span>{t('Affichage')}</h2>
+      <div className="card">
+        <div className="seg" role="radiogroup" aria-label={t('Thème')}>
           {([['auto', 'Automatique', 'monitor'], ['light', 'Clair', 'sun'], ['dark', 'Sombre', 'moon']] as [Theme, string, IconName][]).map(([t, label, icon]) => (
             <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? 'on' : ''} onClick={async () => (setTheme(t), applyTheme(t), await setSetting('theme', t))}>
               <Icon name={icon} /> {label}
             </button>
           ))}
         </div>
-        <p className="muted small" style={{ marginBottom: 0 }}>Automatique suit le réglage clair ou sombre de la tablette.</p>
+        <p className="muted small" style={{ marginBottom: 0 }}>{t('Automatique suit le réglage clair ou sombre de la tablette.')}</p>
       </div>
 
-      <h2><span className="kpi"><span className="ic c-mint" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="shield" /></span></span>Sauvegarde</h2>
+      <h2><span className="kpi"><span className="ic c-mint" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="shield" /></span></span>{t('Sauvegarde')}</h2>
       <div className="card stack">
         <p className="small muted" style={{ margin: 0 }}>
-          Tout est stocké dans le navigateur de la tablette. Vider les données de Chrome pour ce site efface tout : exporte
-          régulièrement et range le fichier dans Drive ou sur une clé.
+          {t('Tout est stocké dans le navigateur de la tablette. Vider les données de Chrome pour ce site efface tout : exporte régulièrement et range le fichier dans Drive ou sur une clé.')}
         </p>
         <div className="row">
-          <button className="btn primary" onClick={() => exportBackup(true)}>Exporter tout (avec fichiers)</button>
-          <button className="btn" onClick={() => exportBackup(false)}>Exporter sans les fichiers</button>
+          <button className="btn primary" onClick={() => exportBackup(true)}>{t('Exporter tout (avec fichiers)')}</button>
+          <button className="btn" onClick={() => exportBackup(false)}>{t('Exporter sans les fichiers')}</button>
           <button
             className="btn"
             onClick={async () => {
@@ -121,18 +132,18 @@ export function SettingsView() {
               }
             }}
           >
-            Restaurer une sauvegarde
+            {t('Restaurer une sauvegarde')}
           </button>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>La restauration remplace toutes les données actuelles (la clé API est conservée).</p>
+        <p className="small muted" style={{ margin: 0 }}>{t('La restauration remplace toutes les données actuelles (la clé API est conservée).')}</p>
       </div>
 
-      <h2><span className="kpi"><span className="ic c-sky" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="layers" /></span></span>Stockage</h2>
+      <h2><span className="kpi"><span className="ic c-sky" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="layers" /></span></span>{t('Stockage')}</h2>
       <div className="card stack">
         {storage && (
           <div>
-            {formatSize(storage.used)} utilisés sur {formatSize(storage.quota)} disponibles.{' '}
-            {storage.persisted ? 'Stockage persistant accordé.' : 'Stockage non persistant : le navigateur peut le vider en cas de manque de place.'}
+            {t('{used} utilisés sur {quota} disponibles.', { used: formatSize(storage.used), quota: formatSize(storage.quota) })}{' '}
+            {storage.persisted ? t('Stockage persistant accordé.') : t('Stockage non persistant : le navigateur peut le vider en cas de manque de place.')}
           </div>
         )}
         <div className="row">
@@ -142,29 +153,29 @@ export function SettingsView() {
               onClick={async () => {
                 const ok = await navigator.storage.persist?.();
                 setStorage({ ...storage, persisted: !!ok });
-                toast(ok ? 'Stockage persistant accordé.' : 'Refusé par le navigateur. Installe l’app sur l’écran d’accueil puis réessaie.', ok ? 'ok' : 'error');
+                toast(ok ? t('Stockage persistant accordé.') : t('Refusé par le navigateur. Installe l’app sur l’écran d’accueil puis réessaie.'), ok ? 'ok' : 'error');
               }}
             >
-              Demander le stockage persistant
+              {t('Demander le stockage persistant')}
             </button>
           )}
-          <button className="btn danger" onClick={() => setWipe(true)}>Tout effacer</button>
+          <button className="btn danger" onClick={() => setWipe(true)}>{t('Tout effacer')}</button>
         </div>
       </div>
-      <p className="muted small" style={{ marginTop: 24 }}>Revisio {__APP_VERSION__} · 100 % local, sans compte.</p>
+      <p className="muted small" style={{ marginTop: 24 }}>Revisio {__APP_VERSION__} · {t('100 % local, sans compte.')}</p>
 
       <ConfirmDialog
         open={wipe}
-        title="Tout effacer ?"
-        text="Documents, dossiers, surlignages, paquets et progression seront supprimés définitivement. La clé API est conservée."
-        confirm="Tout effacer"
+        title={t('Tout effacer ?')}
+        text={t('Documents, dossiers, surlignages, paquets et progression seront supprimés définitivement. La clé API est conservée.')}
+        confirm={t('Tout effacer')}
         onClose={() => setWipe(false)}
         onConfirm={async () => {
           await db.transaction('rw', db.tables, async () => {
             for (const t of db.tables) if (t.name !== 'settings') await t.clear();
           });
           setWipe(false);
-          toast('Données effacées.', 'ok');
+          toast(t('Données effacées.'), 'ok');
         }}
       />
     </div>

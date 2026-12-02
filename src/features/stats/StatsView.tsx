@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, folderPath } from '../../lib/db';
 import { DAY } from '../../lib/srs';
 import { Icon, go } from '../../ui/kit';
+import { locale, t } from '../../i18n';
 
 const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '-');
@@ -39,7 +40,7 @@ export function StatsView() {
       end.setHours(23, 59, 59, 999);
       const limit = end.getTime() + i * DAY;
       const start = i === 0 ? 0 : limit - DAY;
-      return { label: i === 0 ? "Auj." : new Date(limit).toLocaleDateString('fr-FR', { weekday: 'short' }), n: cards.filter((c) => c.due > start && c.due <= limit).length };
+      return { label: i === 0 ? t('Auj.') : new Date(limit).toLocaleDateString(locale(), { weekday: 'short' }), n: cards.filter((c) => c.due > start && c.due <= limit).length };
     });
 
     const ok = reviews.filter((r) => r.correct).length;
@@ -49,7 +50,7 @@ export function StatsView() {
       const de = exams.filter((e) => e.deckId === d.id).sort((a, b) => b.ts - a.ts);
       return {
         deck: d,
-        path: folderPath(folders, d.folderId).map((f) => f.name).join(' › ') || 'Racine',
+        path: folderPath(folders, d.folderId).map((f) => f.name).join(' › ') || t('Racine'),
         total: dc.length,
         seen: dc.filter((c) => c.reps > 0).length,
         mature: dc.filter((c) => c.interval >= 21).length,
@@ -88,33 +89,33 @@ export function StatsView() {
 
   return (
     <div className="page">
-      <h1>Ta progression</h1>
-      <p className="muted" style={{ marginTop: 0 }}>Sur les 30 derniers jours</p>
+      <h1>{t('Ta progression')}</h1>
+      <p className="muted" style={{ marginTop: 0 }}>{t('Sur les 30 derniers jours')}</p>
       <div className="card row" style={{ gap: 28, padding: 24, marginBottom: 14 }}>
         <div className="ring lg" style={{ ['--p' as string]: parseInt(s.rate30) || 0, ['--c' as string]: 'var(--ok)' }}>
           <div>
             <b>{s.rate30}</b>
-            <span>de réussite</span>
+            <span>{t('de réussite')}</span>
           </div>
         </div>
         <div className="grid cols-4" style={{ flex: 1, minWidth: 260 }}>
-          <div className="kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{s.reviews30}</b><span>révisions</span></div></div>
-          <div className="kpi"><div className="ic c-orange"><Icon name="flame" /></div><div><b>{s.streak} j</b><span>série en cours</span></div></div>
-          <div className="kpi"><div className="ic c-sun"><Icon name="trophy" /></div><div><b>{s.mature}/{s.totalCards}</b><span>maîtrisées (21 j et plus)</span></div></div>
-          <div className="kpi"><div className="ic c-sky"><Icon name="timer" /></div><div><b>{s.examAvg}</b><span>moyenne examens ({s.examsCount})</span></div></div>
+          <div className="kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{s.reviews30}</b><span>{t('révisions')}</span></div></div>
+          <div className="kpi"><div className="ic c-orange"><Icon name="flame" /></div><div><b>{t('{n} j', { n: s.streak })}</b><span>{t('série en cours')}</span></div></div>
+          <div className="kpi"><div className="ic c-sun"><Icon name="trophy" /></div><div><b>{s.mature}/{s.totalCards}</b><span>{t('maîtrisées (21 j et plus)')}</span></div></div>
+          <div className="kpi"><div className="ic c-sky"><Icon name="timer" /></div><div><b>{s.examAvg}</b><span>{t('moyenne examens ({n})', { n: s.examsCount })}</span></div></div>
         </div>
       </div>
 
-      <h2>Activité quotidienne</h2>
+      <h2>{t('Activité quotidienne')}</h2>
       <div className="card">
-        <div className="chart" role="img" aria-label="Révisions par jour sur 30 jours">
+        <div className="chart" role="img" aria-label={t('Révisions par jour sur 30 jours')}>
           {s.days.map((d) => (
-            <div key={d.k} className={d.n ? '' : 'zero'} title={`${new Date(d.k).toLocaleDateString('fr-FR')} : ${d.n} révision(s)`} style={{ height: `${(d.n / max) * 100}%` }} />
+            <div key={d.k} className={d.n ? '' : 'zero'} title={t('{date} : {n} révision(s)', { date: new Date(d.k).toLocaleDateString(locale()), n: d.n })} style={{ height: `${(d.n / max) * 100}%` }} />
           ))}
         </div>
       </div>
 
-      <h2>À revoir les 7 prochains jours</h2>
+      <h2>{t('À revoir les 7 prochains jours')}</h2>
       <div className="card">
         <div className="chart" style={{ height: 90 }}>
           {s.forecast.map((d) => (
@@ -126,10 +127,10 @@ export function StatsView() {
         </div>
       </div>
 
-      <h2>Par dossier</h2>
+      <h2>{t('Par dossier')}</h2>
       <div className="card" style={{ overflowX: 'auto' }}>
         <table className="list">
-          <thead><tr><th>Dossier</th><th>Éléments</th><th>Vus</th><th>Réussite 30 j</th></tr></thead>
+          <thead><tr><th>{t('Dossier')}</th><th>{t('Éléments')}</th><th>{t('Vus')}</th><th>{t('Réussite 30 j')}</th></tr></thead>
           <tbody>
             {s.byFolder.map(([path, f]) => (
               <tr key={path}>
@@ -145,10 +146,10 @@ export function StatsView() {
         </table>
       </div>
 
-      <h2>Par paquet</h2>
+      <h2>{t('Par paquet')}</h2>
       <div className="card" style={{ overflowX: 'auto' }}>
         <table className="list">
-          <thead><tr><th>Paquet</th><th>Total</th><th>Vus</th><th>Maîtrisés</th><th>Réussite</th><th>Dernier examen</th></tr></thead>
+          <thead><tr><th>{t('Paquet')}</th><th>{t('Total')}</th><th>{t('Vus')}</th><th>{t('Maîtrisés')}</th><th>{t('Réussite')}</th><th>{t('Dernier examen')}</th></tr></thead>
           <tbody>
             {s.byDeck.map((r) => (
               <tr key={r.deck.id} style={{ cursor: 'pointer' }} onClick={() => go(`/deck/${r.deck.id}`)}>

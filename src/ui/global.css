@@ -448,3 +448,31 @@ dialog.dlg::backdrop { background: rgb(23 20 42 / 0.5); backdrop-filter: blur(3p
 .q-num { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; background: var(--primary-soft); color: var(--primary); font-weight: 900; font-size: 14px; margin-right: 8px; }
 .rail a.logo { min-height: 0; padding: 0; background: none; }
 .rail a.logo:hover { background: none; transform: rotate(-4deg); }
+
+/* ---------- Résumés ---------- */
+.paper { background: var(--panel); border-radius: 20px; box-shadow: var(--shadow); padding: 36px clamp(18px, 5vw, 56px); border: 1px solid var(--line); }
+.paper.live { padding: 20px 24px; max-height: 60vh; overflow: auto; box-shadow: none; background: var(--panel-2); }
+.paper-meta { font-size: 13px; font-weight: 800; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; }
+.md { font-size: 17px; line-height: 1.7; }
+.md h1 { font-size: 28px; margin: 0 0 16px; }
+.md h2 { font-size: 21px; margin: 28px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--primary-soft); color: var(--primary); display: block; }
+.md h3 { font-size: 18px; margin: 20px 0 6px; }
+.md p { margin: 0 0 14px; }
+.md ul, .md ol { margin: 0 0 14px; padding-left: 24px; }
+.md li { margin: 4px 0; }
+.md li::marker { color: var(--primary); }
+.md strong { font-weight: 900; color: var(--text); background: linear-gradient(transparent 62%, var(--accent-soft) 0); }
+
+@media print {
+  @page { margin: 16mm; }
+  body, html, #root, main { height: auto !important; overflow: visible !important; background: #fff !important; }
+  .app { display: block !important; }
+  .rail, .no-print, .toasts, .confetti { display: none !important; }
+  .page { padding: 0 !important; max-width: none !important; animation: none !important; }
+  .paper { box-shadow: none !important; border: 0 !important; padding: 0 !important; background: #fff !important; color: #111 !important; }
+  .md, .md strong { color: #111 !important; }
+  .md strong { background: none !important; }
+  .md h2 { color: #3b25b8 !important; break-after: avoid; }
+  .md h3 { break-after: avoid; }
+  .md li, .md p { break-inside: avoid; }
+}
