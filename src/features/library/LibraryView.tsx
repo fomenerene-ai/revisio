@@ -1,16 +1,18 @@
 // Classeur : dossiers imbriqués, documents, paquets, étiquettes, import par glisser-déposer.
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useMemo, useState } from 'react';
-import { db, deleteDeck, deleteDoc, deleteFolderDeep, folderPath, uid, type Deck, type Doc, type DeckKind } from '../../lib/db';
+import { db, deleteDeck, deleteDoc, deleteFolderDeep, folderPath, uid, type DeckKind } from '../../lib/db';
 import { importFile } from '../../lib/importer';
-import { parseTags, formatSize } from '../../lib/text';
-import { ConfirmDialog, Icon, PromptDialog, go, pickFiles, plural, relDate, toast, useMenu, type IconName } from '../../ui/kit';
+import { parseTags } from '../../lib/text';
+import { ensureThumb, ensureThumbs } from '../../lib/thumbs';
+import { ConfirmDialog, EmptyArt, Icon, PromptDialog, go, pickFiles, plural, toast, useMenu, type MenuItem } from '../../ui/kit';
+import { DeckCard, DocCard, FolderCard } from './Cards';
 import { FolderPicker } from './FolderPicker';
 import { GenerateDialog } from '../generate/GenerateDialog';
 
-const ACCEPT = '.pdf,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.gif,application/pdf,text/plain,image/*';
+export const ACCEPT = '.pdf,.docx,.txt,.md,.markdown,.png,.jpg,.jpeg,.webp,.gif,application/pdf,text/plain,image/*';
 
-const kindIcon: Record<Doc['kind'], IconName> = { pdf: 'pdf', docx: 'file', text: 'file', image: 'image' };
+type Sort = 'name' | 'recent';
 
 type Target = { type: 'folder' | 'doc' | 'deck'; id: string; name: string; tags?: string[] };
 
@@ -19,7 +21,8 @@ export async function importMany(files: File[], folderId: string | null): Promis
   for (const f of files) {
     try {
       toast(`Import de « ${f.name} »…`, 'info', 2500);
-      await importFile(f, folderId);
+      const doc = await importFile(f, folderId);
+      void ensureThumb(doc);
       ok++;
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), 'error', 7000);
@@ -59,6 +62,7 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
   const [del, setDel] = useState<Target | null>(null);
   const [gen, setGen] = useState<{ docId: string; kind: DeckKind } | null>(null);
   const [drag, setDrag] = useState(false);
+  const [sort, setSort] = useState<Sort>('recent');
   const menu = useMenu();
 
   const sub = useMemo(
@@ -99,23 +103,25 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
     };
   }, [folderId]);
 
+  useEffect(() => {
+    if (docs?.length) void ensureThumbs(docs);
+  }, [docs]);
+
   const openFolder = (id: string | null) => go(id ? `/library?folder=${id}` : '/library');
 
   const itemMenu = (e: React.MouseEvent, t: Target) => {
     e.stopPropagation();
     e.preventDefault();
-    const items = [
-      { label: 'Renommer', onClick: () => setRename(t) },
-      { label: 'Déplacer', onClick: () => setMove(t) },
-    ];
-    if (t.type !== 'folder') items.push({ label: 'Étiquettes', onClick: () => setTagsFor(t) });
+    const items: MenuItem[] = [];
     if (t.type === 'doc') {
-      items.unshift(
-        { label: 'Générer un QCM', onClick: () => setGen({ docId: t.id, kind: 'qcm' }) },
-        { label: 'Générer des flashcards', onClick: () => setGen({ docId: t.id, kind: 'flash' }) },
+      items.push(
+        { label: 'Générer un QCM', icon: 'sparkle', onClick: () => setGen({ docId: t.id, kind: 'qcm' }) },
+        { label: 'Générer des flashcards', icon: 'cards', onClick: () => setGen({ docId: t.id, kind: 'flash' }) },
       );
     }
-    menu.open(e, [...items, { label: 'Supprimer', onClick: () => setDel(t), danger: true }]);
+    items.push({ label: 'Renommer', icon: 'edit', onClick: () => setRename(t) }, { label: 'Déplacer', icon: 'move', onClick: () => setMove(t) });
+    if (t.type !== 'folder') items.push({ label: 'Étiquettes', icon: 'tag', onClick: () => setTagsFor(t) });
+    menu.open(e, [...items, { label: 'Supprimer', icon: 'trash', onClick: () => setDel(t), danger: true }]);
   };
 
   const doRename = async (name: string) => {
@@ -148,61 +154,15 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
     setTagsFor(null);
   };
 
-  const docTile = (d: Doc) => (
-    <div
-      key={d.id}
-      className="tile"
-      role="button"
-      tabIndex={0}
-      onClick={() => go(`/doc/${d.id}`)}
-      onContextMenu={(e) => itemMenu(e, { type: 'doc', id: d.id, name: d.name, tags: d.tags })}
-    >
-      <div className="ic" style={{ color: d.kind === 'pdf' ? 'var(--bad)' : 'var(--blue)' }}>
-        <Icon name={kindIcon[d.kind]} />
-      </div>
-      <div style={{ minWidth: 0, paddingRight: 30 }}>
-        <div className="t">{d.name}</div>
-        <div className="m">
-          {d.kind.toUpperCase()} · {d.kind === 'pdf' ? plural(d.pageCount, 'page', 'pages') : formatSize(d.size)} · {relDate(d.createdAt)}
-        </div>
-        <div>{d.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-      </div>
-      <button className="btn icon ghost more" aria-label="Actions" onClick={(e) => itemMenu(e, { type: 'doc', id: d.id, name: d.name, tags: d.tags })}>
-        <Icon name="more" />
-      </button>
-    </div>
-  );
-
-  const deckTile = (d: Deck) => (
-    <div
-      key={d.id}
-      className="tile"
-      role="button"
-      tabIndex={0}
-      onClick={() => go(`/deck/${d.id}`)}
-      onContextMenu={(e) => itemMenu(e, { type: 'deck', id: d.id, name: d.name, tags: d.tags })}
-    >
-      <div className="ic" style={{ color: 'var(--accent)' }}>
-        <Icon name={d.kind === 'qcm' ? 'check' : 'cards'} />
-      </div>
-      <div style={{ minWidth: 0, paddingRight: 30 }}>
-        <div className="t">{d.name}</div>
-        <div className="m">{d.kind === 'qcm' ? 'QCM' : 'Flashcards'} · {relDate(d.createdAt)}</div>
-        <div>{d.tags.map((t) => <span key={t} className="tag">#{t}</span>)}</div>
-      </div>
-      <button className="btn icon ghost more" aria-label="Actions" onClick={(e) => itemMenu(e, { type: 'deck', id: d.id, name: d.name, tags: d.tags })}>
-        <Icon name="more" />
-      </button>
-    </div>
-  );
-
   const empty = !sub.length && !docs?.length && !decks?.length;
+  const byName = <T extends { name: string; createdAt: number }>(a: T, b: T) =>
+    sort === 'name' ? a.name.localeCompare(b.name, 'fr') : b.createdAt - a.createdAt;
 
   return (
     <div className="page">
       <div className="head">
         <div style={{ flex: 1, minWidth: 200 }}>
-          <h1>{tag ? `#${tag}` : current ? current.name : 'Classeur'}</h1>
+          <h1>{tag ? `#${tag}` : current ? current.name : 'Mon classeur'}</h1>
           <nav className="crumbs" aria-label="Fil d'Ariane">
             <button onClick={() => openFolder(null)}>Classeur</button>
             {crumbs.map((c) => (
@@ -214,76 +174,89 @@ export function LibraryView({ folderId, tag }: { folderId: string | null; tag: s
         </div>
         {!tag && (
           <button className="btn" onClick={() => setNewFolder(true)}>
-            <Icon name="plus" /> Dossier
+            <Icon name="plus" /> Nouveau dossier
           </button>
         )}
         <button className="btn primary" onClick={async () => importMany(await pickFiles(ACCEPT), tag ? null : folderId)}>
-          <Icon name="upload" /> Importer
+          <Icon name="upload" /> Importer des fichiers
         </button>
       </div>
 
       <form
-        className="row"
-        style={{ marginBottom: 12 }}
+        className="search"
+        style={{ marginBottom: 16 }}
         onSubmit={(e) => {
           e.preventDefault();
           if (q.trim()) go(`/search?q=${encodeURIComponent(q.trim())}`);
         }}
       >
-        <input className="input" style={{ flex: 1 }} type="search" placeholder="Rechercher dans tous les documents…" value={q} onChange={(e) => setQ(e.target.value)} />
-        <button className="btn icon" aria-label="Rechercher">
-          <Icon name="search" />
-        </button>
+        <Icon name="search" />
+        <input className="input" type="search" placeholder="Rechercher dans tous tes cours, notes et cartes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Rechercher" />
       </form>
 
-      {!!allTags?.length && (
-        <div style={{ marginBottom: 16 }}>
-          {allTags.map((t) => (
-            <button key={t} className={`tag ${t === tag ? 'on' : ''}`} style={{ border: 0, cursor: 'pointer', padding: '4px 10px', fontSize: 13 }} onClick={() => go(t === tag ? '/library' : `/library?tag=${encodeURIComponent(t)}`)}>
+      <div className="row" style={{ marginBottom: 6, alignItems: 'flex-start' }}>
+        <div className="chips" style={{ flex: 1, marginBottom: 0 }}>
+          {allTags?.map((t) => (
+            <button key={t} className={`chip ${t === tag ? 'on' : ''}`} onClick={() => go(t === tag ? '/library' : `/library?tag=${encodeURIComponent(t)}`)}>
               #{t}
             </button>
           ))}
         </div>
-      )}
+        {!empty && (
+          <div className="seg" role="group" aria-label="Trier">
+            <button className={sort === 'recent' ? 'on' : ''} onClick={() => setSort('recent')}>Récents</button>
+            <button className={sort === 'name' ? 'on' : ''} onClick={() => setSort('name')}>A à Z</button>
+          </div>
+        )}
+      </div>
 
       {empty && (
         <div className="empty">
-          <p>Ce dossier est vide.</p>
-          <p className="small">Importe un PDF, un DOCX, un TXT ou une image, ou glisse-les ici.</p>
+          <EmptyArt kind="folder" />
+          <b>{tag ? 'Rien avec cette étiquette' : current ? 'Ce dossier est vide' : 'Ton classeur est vide'}</b>
+          <span>Importe un PDF, un document Word, un texte ou une image. Tu peux aussi les glisser ici.</span>
+          {!tag && (
+            <button className="btn primary" style={{ marginTop: 10 }} onClick={async () => importMany(await pickFiles(ACCEPT), folderId)}>
+              <Icon name="upload" /> Importer des fichiers
+            </button>
+          )}
         </div>
       )}
 
       {!!sub.length && (
         <>
-          <h2>Dossiers</h2>
+          <h2>Dossiers <span className="count">{sub.length}</span></h2>
           <div className="grid">
             {sub.map((f) => (
-              <div key={f.id} className="tile" role="button" tabIndex={0} onClick={() => openFolder(f.id)} onContextMenu={(e) => itemMenu(e, { type: 'folder', id: f.id, name: f.name })}>
-                <div className="ic" style={{ color: 'var(--accent)' }}>
-                  <Icon name="folder" />
-                </div>
-                <div style={{ minWidth: 0, paddingRight: 30 }}>
-                  <div className="t">{f.name}</div>
-                  <div className="m">{plural(counts?.get(f.id) ?? 0, 'élément', 'éléments')}</div>
-                </div>
-                <button className="btn icon ghost more" aria-label="Actions" onClick={(e) => itemMenu(e, { type: 'folder', id: f.id, name: f.name })}>
-                  <Icon name="more" />
-                </button>
-              </div>
+              <FolderCard
+                key={f.id}
+                folder={f}
+                count={counts?.get(f.id) ?? 0}
+                onOpen={() => openFolder(f.id)}
+                onMenu={(e) => itemMenu(e, { type: 'folder', id: f.id, name: f.name })}
+              />
             ))}
           </div>
         </>
       )}
       {!!docs?.length && (
         <>
-          <h2>Documents</h2>
-          <div className="grid">{docs.sort((a, b) => a.name.localeCompare(b.name, 'fr')).map(docTile)}</div>
+          <h2>Documents <span className="count">{docs.length}</span></h2>
+          <div className="grid">
+            {docs.sort(byName).map((d) => (
+              <DocCard key={d.id} doc={d} onMenu={(e) => itemMenu(e, { type: 'doc', id: d.id, name: d.name, tags: d.tags })} />
+            ))}
+          </div>
         </>
       )}
       {!!decks?.length && (
         <>
-          <h2>QCM et flashcards</h2>
-          <div className="grid">{decks.sort((a, b) => b.createdAt - a.createdAt).map(deckTile)}</div>
+          <h2>QCM et flashcards <span className="count">{decks.length}</span></h2>
+          <div className="grid">
+            {decks.sort(byName).map((d) => (
+              <DeckCard key={d.id} deck={d} onMenu={(e) => itemMenu(e, { type: 'deck', id: d.id, name: d.name, tags: d.tags })} />
+            ))}
+          </div>
         </>
       )}
 

@@ -8,6 +8,7 @@ génération, le texte des pages choisies part vers l'API Anthropic avec ta prop
 
 ## Fonctions
 
+- **Accueil** : cartes à revoir du jour, série, réussite sur 7 jours, semaine d'activité, reprise de lecture, guide de démarrage.
 - **Classeur** : dossiers et sous-dossiers, étiquettes, déplacer, renommer, supprimer, glisser-déposer.
 - **Formats** : PDF (rendu fidèle), DOCX, TXT, Markdown (texte), images (affichage).
 - **Lecteur** : zoom, aller à la page, reprise à la dernière page lue, surlignage en 4 couleurs,
@@ -66,8 +67,11 @@ src/lib/importer.ts      Détection du format, extraction du texte par page (pdf
 src/lib/pdf.ts           Chargement paresseux de pdf.js, worker local
 src/lib/ai.ts            Génération Claude : sortie structurée (Zod), streaming, repli serveur, erreurs en clair
 src/lib/srs.ts           Répétition espacée
+src/lib/thumbs.ts        Vignettes (page 1 des PDF, images)
+src/ui/global.css        Système visuel : jetons clair/sombre, composants, animations
 src/lib/transfer.ts      Sauvegarde, partage, export Anki, import CSV
-src/features/library     Classeur, recherche, choix de dossier
+src/features/home        Accueil (tableau de bord)
+src/features/library     Classeur, cartes (document avec vignette, dossier, paquet), recherche, choix de dossier
 src/features/reader      Lecteur PDF/texte/image, surlignage
 src/features/generate    Dialogue de génération
 src/features/decks       Liste et détail des paquets, éditeur de carte

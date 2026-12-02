@@ -42,6 +42,9 @@ export function DeckView({ deckId }: { deckId: string }) {
         <button className="btn icon ghost" aria-label="Retour" onClick={() => go('/decks')}>
           <Icon name="back" />
         </button>
+        <div className={`ic ${isQcm ? 'c-violet' : 'c-orange'}`} style={{ width: 56, height: 56, borderRadius: 16, display: 'grid', placeItems: 'center' }}>
+          <Icon name={isQcm ? 'check' : 'cards'} />
+        </div>
         <div style={{ flex: 1, minWidth: 200 }}>
           <h1>{deck.name}</h1>
           <div className="muted small">
@@ -69,35 +72,38 @@ export function DeckView({ deckId }: { deckId: string }) {
           <Icon name="plus" /> Ajouter
         </button>
         <span className="spacer" />
-        <button className="btn" onClick={() => exportDeckJson(deckId)}>Partager (.json)</button>
-        <button className="btn" onClick={() => exportDeckAnki(deckId)}>Export Anki</button>
-        <button className="btn danger" onClick={() => setDel(true)}>Supprimer</button>
+        <button className="btn" onClick={() => exportDeckJson(deckId)}><Icon name="share" /> Partager</button>
+        <button className="btn" onClick={() => exportDeckAnki(deckId)}><Icon name="download" /> Anki</button>
+        <button className="btn icon danger" aria-label="Supprimer le paquet" onClick={() => setDel(true)}><Icon name="trash" /></button>
       </div>
 
-      <div className="grid" style={{ marginBottom: 8 }}>
-        <div className="card stat"><b>{cards?.length ?? 0}</b><span>{isQcm ? 'questions' : 'cartes'}</span></div>
-        <div className="card stat"><b>{due}</b><span>à revoir maintenant</span></div>
-        <div className="card stat"><b>{learned}</b><span>déjà vues</span></div>
+      <div className="grid cols-4" style={{ marginBottom: 8 }}>
+        <div className="card kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{cards?.length ?? 0}</b><span>{isQcm ? 'questions' : 'cartes'}</span></div></div>
+        <div className="card kpi"><div className="ic c-coral"><Icon name="calendar" /></div><div><b>{due}</b><span>à revoir maintenant</span></div></div>
+        <div className="card kpi"><div className="ic c-mint"><Icon name="ok" /></div><div><b>{learned}</b><span>déjà vues</span></div></div>
         {isQcm && (
-          <div className="card stat">
-            <b>{exams?.[0] ? `${Math.round((exams[0].score / exams[0].total) * 100)} %` : '-'}</b>
-            <span>dernier examen{exams?.length ? ` (${plural(exams.length, 'tentative', 'tentatives')})` : ''}</span>
+          <div className="card kpi">
+            <div className="ic c-sun"><Icon name="trophy" /></div>
+            <div>
+              <b>{exams?.[0] ? `${((exams[0].score / exams[0].total) * 20).toFixed(1)}/20` : '-'}</b>
+              <span>dernier examen{exams?.length ? ` (${plural(exams.length, 'essai', 'essais')})` : ''}</span>
+            </div>
           </div>
         )}
       </div>
 
-      <h2>{isQcm ? 'Questions' : 'Cartes'}</h2>
+      <h2>{isQcm ? 'Questions' : 'Cartes'} <span className="count">{cards?.length ?? 0}</span></h2>
       <div className="stack">
         {cards?.map((c, i) => (
           <div key={c.id} className="card" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setEdit(c)}>
             <div className="row" style={{ alignItems: 'flex-start' }}>
-              <b className="muted">{i + 1}.</b>
+              <span className="q-num">{i + 1}</span>
               <div style={{ flex: 1 }}>
                 <div style={{ fontWeight: 600 }}>{c.front}</div>
                 {isQcm ? (
                   <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
                     {c.options.map((o, k) => (
-                      <li key={k} style={{ color: c.correct.includes(k) ? 'var(--ok)' : undefined }}>
+                      <li key={k} style={{ color: c.correct.includes(k) ? 'var(--ok)' : undefined, fontWeight: c.correct.includes(k) ? 800 : 600 }}>
                         {L(k)}. {o}
                       </li>
                     ))}

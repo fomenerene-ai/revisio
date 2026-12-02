@@ -47,14 +47,18 @@ const pdf = await maker.pdf({ format: 'A4' });
 await maker.close();
 
 await page.goto(BASE);
-await page.getByRole('button', { name: 'Dossier' }).click();
+await page.getByRole('heading', { name: /Bonjour|Bonsoir|Bonne nuit/ }).waitFor();
+await page.screenshot({ path: `${SHOTS}/0-accueil-vide.png` });
+await page.evaluate(() => (location.hash = '#/library'));
+await page.getByRole('button', { name: 'Nouveau dossier' }).click();
 await page.getByLabel('Nom').fill('Biologie');
 await page.getByRole('button', { name: 'Créer' }).click();
 await page.getByText('Biologie').click();
 const chooser = page.waitForEvent('filechooser');
-await page.getByRole('button', { name: 'Importer' }).click();
+await page.getByRole('button', { name: 'Importer des fichiers' }).first().click();
 await (await chooser).setFiles({ name: 'cours.pdf', mimeType: 'application/pdf', buffer: pdf });
 await page.getByText('cours', { exact: true }).waitFor();
+await page.locator('.doc-card .thumb img').first().waitFor({ timeout: 10000 });
 await page.screenshot({ path: `${SHOTS}/1-classeur.png` });
 
 // Lecteur
@@ -95,23 +99,37 @@ await page.getByRole('button', { name: /Réviser/ }).first().click();
 await page.locator('.opt').first().click();
 await page.getByRole('button', { name: 'Valider' }).click();
 await page.locator('.explain').waitFor();
+await page.waitForTimeout(400);
 await page.screenshot({ path: `${SHOTS}/4-revision.png` });
 
 // Examen
 await page.evaluate(() => history.back());
 await page.getByRole('button', { name: 'Mode examen' }).click();
 await page.getByRole('button', { name: 'Commencer' }).click();
-await page.getByText('Chloroplaste').click();
-await page.getByText('CO2', { exact: true }).click();
+// Boutons d'option ciblés dans les questions de l'examen
+await page.locator('section .opt', { hasText: 'Chloroplaste' }).click();
+await page.locator('section .opt', { hasText: 'CO2' }).click();
 await page.getByRole('button', { name: 'Terminer et corriger' }).click();
-await page.getByText('2 / 2').waitFor();
+await page.getByText('2 bonnes réponses sur 2', { exact: false }).waitFor();
+await page.waitForTimeout(600);
 await page.screenshot({ path: `${SHOTS}/5-examen.png` });
+
+// Accueil rempli, puis thème sombre
+await page.evaluate(() => (location.hash = '#/home'));
+await page.getByText('Tes paquets').waitFor();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${SHOTS}/8-accueil.png` });
+await page.emulateMedia({ colorScheme: 'dark' });
+await page.waitForTimeout(300);
+await page.screenshot({ path: `${SHOTS}/9-accueil-sombre.png` });
+await page.emulateMedia({ colorScheme: 'light' });
 
 // Recherche et stats
 await page.evaluate(() => (location.hash = '#/search?q=dioxyde'));
 await page.getByText('p. 2').first().waitFor();
 await page.evaluate(() => (location.hash = '#/stats'));
 await page.getByText('Par paquet').waitFor();
+await page.waitForTimeout(500);
 await page.screenshot({ path: `${SHOTS}/6-stats.png` });
 
 // Téléphone : mise en page étroite

@@ -4,14 +4,14 @@ import { db, getSetting, setSetting } from '../../lib/db';
 import { DEFAULT_MODEL, MODELS, testKey } from '../../lib/ai';
 import { exportBackup, importBackup } from '../../lib/transfer';
 import { formatSize } from '../../lib/text';
-import { ConfirmDialog, pickFiles, toast } from '../../ui/kit';
+import { ConfirmDialog, Icon, pickFiles, toast, type IconName } from '../../ui/kit';
 import { applyTheme, type Theme } from '../../theme';
 
 export function SettingsView() {
   const [key, setKey] = useState('');
   const [saved, setSaved] = useState('');
   const [model, setModel] = useState(DEFAULT_MODEL);
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setTheme] = useState<Theme>('auto');
   const [busy, setBusy] = useState(false);
   const [storage, setStorage] = useState<{ used: number; quota: number; persisted: boolean } | null>(null);
   const [wipe, setWipe] = useState(false);
@@ -22,7 +22,7 @@ export function SettingsView() {
       setKey(k);
       setSaved(k);
       setModel(await getSetting('model', DEFAULT_MODEL));
-      setTheme(await getSetting<Theme>('theme', 'dark'));
+      setTheme(await getSetting<Theme>('theme', 'auto'));
       if (navigator.storage?.estimate) {
         const e = await navigator.storage.estimate();
         const persisted = (await navigator.storage.persisted?.()) ?? false;
@@ -36,8 +36,9 @@ export function SettingsView() {
   return (
     <div className="page" style={{ maxWidth: 760 }}>
       <h1>Réglages</h1>
+      <p className="muted" style={{ marginTop: 0 }}>Revisio fonctionne sans compte : tout reste sur ta tablette.</p>
 
-      <h2>Claude (génération)</h2>
+      <h2><span className="kpi"><span className="ic c-violet" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="key" /></span></span>Claude (génération)</h2>
       <div className="card stack">
         <p className="small muted" style={{ margin: 0 }}>
           Crée une clé sur console.anthropic.com (rubrique API Keys) et colle-la ici. Elle reste sur cette tablette et n'est jamais
@@ -87,16 +88,19 @@ export function SettingsView() {
         </div>
       </div>
 
-      <h2>Affichage</h2>
-      <div className="card row">
-        {(['dark', 'light'] as const).map((t) => (
-          <button key={t} className={`btn ${theme === t ? 'primary' : ''}`} onClick={async () => (setTheme(t), applyTheme(t), await setSetting('theme', t))}>
-            {t === 'dark' ? 'Sombre' : 'Clair'}
-          </button>
-        ))}
+      <h2><span className="kpi"><span className="ic c-sun" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="sun" /></span></span>Affichage</h2>
+      <div className="card">
+        <div className="seg" role="radiogroup" aria-label="Thème">
+          {([['auto', 'Automatique', 'monitor'], ['light', 'Clair', 'sun'], ['dark', 'Sombre', 'moon']] as [Theme, string, IconName][]).map(([t, label, icon]) => (
+            <button key={t} role="radio" aria-checked={theme === t} className={theme === t ? 'on' : ''} onClick={async () => (setTheme(t), applyTheme(t), await setSetting('theme', t))}>
+              <Icon name={icon} /> {label}
+            </button>
+          ))}
+        </div>
+        <p className="muted small" style={{ marginBottom: 0 }}>Automatique suit le réglage clair ou sombre de la tablette.</p>
       </div>
 
-      <h2>Sauvegarde</h2>
+      <h2><span className="kpi"><span className="ic c-mint" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="shield" /></span></span>Sauvegarde</h2>
       <div className="card stack">
         <p className="small muted" style={{ margin: 0 }}>
           Tout est stocké dans le navigateur de la tablette. Vider les données de Chrome pour ce site efface tout : exporte
@@ -123,7 +127,7 @@ export function SettingsView() {
         <p className="small muted" style={{ margin: 0 }}>La restauration remplace toutes les données actuelles (la clé API est conservée).</p>
       </div>
 
-      <h2>Stockage</h2>
+      <h2><span className="kpi"><span className="ic c-sky" style={{ width: 36, height: 36, borderRadius: 10 }}><Icon name="layers" /></span></span>Stockage</h2>
       <div className="card stack">
         {storage && (
           <div>

@@ -5,7 +5,7 @@ import { getSetting } from './lib/db';
 import { applyTheme, type Theme } from './theme';
 import './ui/global.css';
 
-void getSetting<Theme>('theme', 'dark').then(applyTheme);
+void getSetting<Theme>('theme', 'auto').then(applyTheme);
 // Demande discrète de stockage persistant (accordée d'office à une PWA installée sur Chrome).
 void navigator.storage?.persist?.();
 

@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { db, type Card, type Deck } from '../../lib/db';
 import { shuffle } from '../../lib/text';
-import { Icon, go } from '../../ui/kit';
+import { Confetti, Icon, go } from '../../ui/kit';
 
 const L = (i: number) => String.fromCharCode(65 + i);
 
@@ -80,19 +80,31 @@ export function ExamView({ deckId }: { deckId: string }) {
         <button className="btn ghost" onClick={() => go(`/deck/${deckId}`)}>
           <Icon name="back" /> {deck.name}
         </button>
-        <div className="card stack" style={{ marginTop: 12 }}>
-          <h1>Mode examen</h1>
-          <p className="muted" style={{ margin: 0 }}>Les questions et les propositions sont mélangées. La correction s'affiche à la fin.</p>
-          <label className="field">
-            Nombre de questions (sur {all.length})
-            <input className="input" type="number" min={1} max={all.length} value={setup.count} onChange={(e) => setSetup({ ...setup, count: Math.max(1, Math.min(all.length, +e.target.value || 1)) })} />
-          </label>
-          <label className="field">
-            Temps limite en minutes (0 = sans limite)
-            <input className="input" type="number" min={0} max={300} value={setup.minutes} onChange={(e) => setSetup({ ...setup, minutes: Math.max(0, +e.target.value || 0) })} />
-          </label>
-          <button className="btn primary" disabled={!all.length} onClick={begin}>
-            <Icon name="play" /> Commencer
+        <div className="card stack" style={{ marginTop: 14, padding: 28 }}>
+          <div className="kpi">
+            <div className="ic c-violet"><Icon name="timer" /></div>
+            <div>
+              <h1 style={{ margin: 0 }}>Mode examen</h1>
+              <span>Conditions réelles : tout est mélangé, la correction arrive à la fin.</span>
+            </div>
+          </div>
+          <div className="row" style={{ alignItems: 'flex-end' }}>
+            <label className="field" style={{ flex: 1, minWidth: 180 }}>
+              Questions (sur {all.length})
+              <input className="input" type="number" min={1} max={all.length} value={setup.count} onChange={(e) => setSetup({ ...setup, count: Math.max(1, Math.min(all.length, +e.target.value || 1)) })} />
+            </label>
+            <label className="field" style={{ flex: 1, minWidth: 180 }}>
+              Temps limite
+              <select className="input" value={setup.minutes} onChange={(e) => setSetup({ ...setup, minutes: +e.target.value })}>
+                <option value={0}>Sans limite</option>
+                {[5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => (
+                  <option key={m} value={m}>{m} minutes</option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <button className="btn primary lg" disabled={!all.length} onClick={begin}>
+            <Icon name="play" /> Commencer l'examen
           </button>
         </div>
       </div>
@@ -101,34 +113,42 @@ export function ExamView({ deckId }: { deckId: string }) {
 
   return (
     <div className="page study">
-      <div className="row" style={{ position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 5, padding: '8px 0' }}>
+      {done && done.score / qs.length >= 0.6 && <Confetti />}
+      <div className="exam-bar">
         <button className="btn icon ghost" aria-label="Quitter" onClick={() => go(`/deck/${deckId}`)}>
           <Icon name="close" />
         </button>
-        <b style={{ flex: 1 }}>{deck.name}</b>
+        <b style={{ flex: 1, fontSize: 17, fontWeight: 900 }}>{deck.name}</b>
         {!done && (
           <>
-            <span className="muted small">{answered}/{qs.length}</span>
-            <span className="tag" style={{ fontSize: 15, color: limit && limit - elapsed < 60_000 ? 'var(--bad)' : undefined }}>
-              ⏱ {limit ? fmt(Math.max(0, limit - elapsed)) : fmt(elapsed)}
+            <span className="score-pill"><span className="muted">{answered}/{qs.length} répondues</span></span>
+            <span className={`timer ${limit && limit - elapsed < 60_000 ? 'low' : ''}`}>
+              <Icon name="clock" /> {limit ? fmt(Math.max(0, limit - elapsed)) : fmt(elapsed)}
             </span>
-            <button className="btn primary" onClick={finish}>Terminer</button>
           </>
         )}
       </div>
+      {!done && (
+        <div className="progress" style={{ marginTop: 0 }}>
+          <i style={{ width: `${Math.max(3, (answered / qs.length) * 100)}%` }} />
+        </div>
+      )}
 
       {done && (
-        <div className="card" style={{ textAlign: 'center', marginBottom: 16 }}>
-          <div className="muted">Résultat</div>
-          <div style={{ fontSize: 44, fontWeight: 700, color: done.score / qs.length >= 0.5 ? 'var(--ok)' : 'var(--bad)' }}>
-            {done.score} / {qs.length}
+        <div className="card result" style={{ marginBottom: 20 }}>
+          <div className="ring lg" style={{ ['--p' as string]: Math.round((done.score / qs.length) * 100), ['--c' as string]: done.score / qs.length >= 0.5 ? 'var(--ok)' : 'var(--bad)' }}>
+            <div>
+              <b>{((done.score / qs.length) * 20).toFixed(1)}</b>
+              <span>sur 20</span>
+            </div>
           </div>
-          <div className="muted">
-            {Math.round((done.score / qs.length) * 100)} % · {fmt(done.ms)} · note sur 20 : {((done.score / qs.length) * 20).toFixed(1)}
-          </div>
-          <div className="row" style={{ justifyContent: 'center', marginTop: 12 }}>
+          <h1>{done.score / qs.length >= 0.8 ? 'Brillant !' : done.score / qs.length >= 0.5 ? 'Examen réussi' : 'À retravailler'}</h1>
+          <p className="muted" style={{ margin: 0 }}>
+            {done.score} bonnes réponses sur {qs.length} · {Math.round((done.score / qs.length) * 100)} % · en {fmt(done.ms)}
+          </p>
+          <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
             <button className="btn" onClick={() => go(`/deck/${deckId}`)}>Retour au paquet</button>
-            <button className="btn primary" onClick={begin}>Recommencer</button>
+            <button className="btn primary" onClick={begin}><Icon name="refresh" /> Recommencer</button>
           </div>
         </div>
       )}
@@ -139,9 +159,10 @@ export function ExamView({ deckId }: { deckId: string }) {
           const multi = q.card.correct.length > 1;
           const right = a.length === q.card.correct.length && a.every((x) => q.card.correct.includes(x));
           return (
-            <section key={q.card.id} className="stack">
-              <div style={{ fontWeight: 600, fontSize: 18 }}>
-                {n + 1}. {q.card.front}
+            <section key={q.card.id} className="card stack">
+              <div style={{ fontWeight: 800, fontSize: 18 }}>
+                <span className="q-num">{n + 1}</span>
+                {q.card.front}
                 {multi && <span className="muted small"> (plusieurs réponses)</span>}
                 {done && <span style={{ color: right ? 'var(--ok)' : 'var(--bad)' }}> {right ? '✓' : '✗'}</span>}
               </div>
@@ -162,15 +183,22 @@ export function ExamView({ deckId }: { deckId: string }) {
                   </button>
                 );
               })}
-              {done && q.card.explanation && <div className="explain">{q.card.explanation}</div>}
+              {done && q.card.explanation && (
+                <div className={`explain ${right ? 'good' : 'bad'}`}>
+                  <span className="ic"><Icon name={right ? 'check' : 'close'} /></span>
+                  <div>{q.card.explanation}</div>
+                </div>
+              )}
             </section>
           );
         })}
       </div>
       {!done && (
-        <button className="btn primary" style={{ width: '100%', marginTop: 24 }} onClick={finish}>
-          Terminer et corriger
-        </button>
+        <div className="sticky-foot">
+          <button className="btn primary lg block" onClick={finish}>
+            Terminer et corriger
+          </button>
+        </div>
       )}
     </div>
   );

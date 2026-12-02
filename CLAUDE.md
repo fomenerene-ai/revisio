@@ -15,6 +15,12 @@ Voir `README.md` pour les commandes et la carte du code.
 - Documents non PDF : découpés en « pages » logiques de 12 paragraphes.
 - Surlignage PDF : rectangles en fractions de page. Texte : passage + index de paragraphe.
 
+## Identité visuelle (0.2.0)
+
+- Style « éducatif chaleureux » : violet `#6C4DFF` (signature), soleil `#FFC23D`, menthe, corail, ciel, rose.
+- Police Nunito (embarquée, `@fontsource-variable/nunito`). Thème automatique, clair ou sombre.
+- Jetons dans `src/ui/global.css` (`:root` et `[data-theme='dark']`), composants partagés dans `src/ui/kit.tsx`.
+
 ## Conventions
 
 - Interface en français, tutoiement. Jamais de tiret cadratin ou demi-cadratin dans les textes visibles.

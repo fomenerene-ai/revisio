@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, type DeckKind } from '../../lib/db';
 import { generateDeck, type Difficulty } from '../../lib/ai';
-import { Dialog, go, toast } from '../../ui/kit';
+import { Dialog, Icon, go, toast } from '../../ui/kit';
 
 export function GenerateDialog(props: {
   docId: string | null;
@@ -69,25 +69,30 @@ export function GenerateDialog(props: {
   const unit = doc?.kind === 'pdf' ? 'Pages' : 'Sections';
   return (
     <Dialog open={!!props.docId} onClose={() => (busy ? abort.current?.abort() : props.onClose())}>
-      <h3>Générer avec Claude</h3>
-      {doc && <div className="muted small">{doc.name}</div>}
+      <div className="kpi">
+        <div className="ic c-violet"><Icon name="sparkle" /></div>
+        <div>
+          <h3 style={{ margin: 0 }}>Générer avec Claude</h3>
+          {doc && <span>{doc.name}</span>}
+        </div>
+      </div>
       {busy ? (
-        <div className="stack" style={{ alignItems: 'center', padding: '24px 0' }}>
-          <div className="spin" aria-hidden="true" />
-          <div>{busy}</div>
-          <div className="muted small">Ça peut prendre une à deux minutes. Garde l'app ouverte.</div>
+        <div className="gen-wait">
+          <div className="orb" aria-hidden="true"><Icon name="sparkle" /></div>
+          <b style={{ fontSize: 18 }}>{busy}</b>
+          <div className="muted small">Claude lit ton cours et rédige les questions. Compte une à deux minutes, garde l'app ouverte.</div>
           <button className="btn" onClick={() => abort.current?.abort()}>
             Annuler
           </button>
         </div>
       ) : (
         <>
-          <div className="row" role="radiogroup">
-            <button className={`btn ${kind === 'qcm' ? 'primary' : ''}`} onClick={() => setKind('qcm')}>
-              QCM
+          <div className="seg" role="radiogroup" aria-label="Type" style={{ alignSelf: 'flex-start' }}>
+            <button role="radio" aria-checked={kind === 'qcm'} className={kind === 'qcm' ? 'on' : ''} onClick={() => setKind('qcm')}>
+              <Icon name="check" /> QCM
             </button>
-            <button className={`btn ${kind === 'flash' ? 'primary' : ''}`} onClick={() => setKind('flash')}>
-              Flashcards
+            <button role="radio" aria-checked={kind === 'flash'} className={kind === 'flash' ? 'on' : ''} onClick={() => setKind('flash')}>
+              <Icon name="cards" /> Flashcards
             </button>
           </div>
           <div className="row">
@@ -136,7 +141,7 @@ export function GenerateDialog(props: {
               Annuler
             </button>
             <button className="btn primary" disabled={!doc || doc.kind === 'image'} onClick={run}>
-              Générer
+              <Icon name="sparkle" /> Générer
             </button>
           </div>
         </>

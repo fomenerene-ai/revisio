@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { useEffect, useState } from 'react';
 import { db } from './lib/db';
 import { Icon, Toasts, go, useRoute, type IconName } from './ui/kit';
+import { HomeView } from './features/home/HomeView';
 import { LibraryView } from './features/library/LibraryView';
 import { SearchView } from './features/library/SearchView';
 import { ReaderView } from './features/reader/ReaderView';
@@ -14,7 +15,8 @@ import { StatsView } from './features/stats/StatsView';
 import { SettingsView } from './features/settings/SettingsView';
 
 const NAV: { to: string; label: string; icon: IconName; match: string[] }[] = [
-  { to: '/library', label: 'Classeur', icon: 'folder', match: ['', 'library', 'search', 'doc'] },
+  { to: '/home', label: 'Accueil', icon: 'home', match: ['', 'home'] },
+  { to: '/library', label: 'Classeur', icon: 'folder', match: ['library', 'search', 'doc'] },
   { to: '/decks', label: 'Réviser', icon: 'cards', match: ['decks', 'deck', 'study', 'exam'] },
   { to: '/stats', label: 'Stats', icon: 'stats', match: ['stats'] },
   { to: '/settings', label: 'Réglages', icon: 'gear', match: ['settings'] },
@@ -43,6 +45,9 @@ export function App() {
   let view;
   switch (head) {
     case '':
+    case 'home':
+      view = <HomeView />;
+      break;
     case 'library':
       view = <LibraryView folderId={query.get('folder')} tag={query.get('tag')} />;
       break;
@@ -71,13 +76,16 @@ export function App() {
       view = <SettingsView />;
       break;
     default:
-      go('/library');
+      go('/home');
   }
 
   return (
     <div className="app" style={fullscreen ? { gridTemplateColumns: '1fr', gridTemplateRows: '1fr' } : undefined}>
       {!fullscreen && (
         <nav className="rail" aria-label="Navigation principale">
+          <a className="logo" href="#/home" aria-label="Revisio, accueil">
+            <img src="./icons/icon-192.png" alt="" />
+          </a>
           {NAV.map((n) => (
             <a key={n.to} href={`#${n.to}`} className={n.match.includes(head) ? 'on' : ''}>
               <Icon name={n.icon} />
@@ -90,7 +98,8 @@ export function App() {
       <main>{view}</main>
       {update && (
         <div className="toasts" style={{ bottom: 90 }}>
-          <div className="toast row">
+          <div className="toast">
+            <span className="dot" />
             <span style={{ flex: 1 }}>Nouvelle version disponible.</span>
             <button className="btn primary" onClick={update}>Mettre à jour</button>
           </div>

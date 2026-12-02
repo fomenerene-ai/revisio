@@ -2,7 +2,7 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, folderPath } from '../../lib/db';
 import { DAY } from '../../lib/srs';
-import { go } from '../../ui/kit';
+import { Icon, go } from '../../ui/kit';
 
 const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '-');
@@ -88,21 +88,28 @@ export function StatsView() {
 
   return (
     <div className="page">
-      <h1>Statistiques</h1>
-      <p className="muted">30 derniers jours</p>
-      <div className="grid">
-        <div className="card stat"><b>{s.reviews30}</b><span>révisions</span></div>
-        <div className="card stat"><b>{s.rate30}</b><span>de bonnes réponses</span></div>
-        <div className="card stat"><b>{s.streak} j</b><span>série en cours</span></div>
-        <div className="card stat"><b>{s.mature}/{s.totalCards}</b><span>cartes maîtrisées (≥ 21 j)</span></div>
-        <div className="card stat"><b>{s.examAvg}</b><span>moyenne aux examens ({s.examsCount})</span></div>
+      <h1>Ta progression</h1>
+      <p className="muted" style={{ marginTop: 0 }}>Sur les 30 derniers jours</p>
+      <div className="card row" style={{ gap: 28, padding: 24, marginBottom: 14 }}>
+        <div className="ring lg" style={{ ['--p' as string]: parseInt(s.rate30) || 0, ['--c' as string]: 'var(--ok)' }}>
+          <div>
+            <b>{s.rate30}</b>
+            <span>de réussite</span>
+          </div>
+        </div>
+        <div className="grid cols-4" style={{ flex: 1, minWidth: 260 }}>
+          <div className="kpi"><div className="ic c-violet"><Icon name="layers" /></div><div><b>{s.reviews30}</b><span>révisions</span></div></div>
+          <div className="kpi"><div className="ic c-orange"><Icon name="flame" /></div><div><b>{s.streak} j</b><span>série en cours</span></div></div>
+          <div className="kpi"><div className="ic c-sun"><Icon name="trophy" /></div><div><b>{s.mature}/{s.totalCards}</b><span>maîtrisées (21 j et plus)</span></div></div>
+          <div className="kpi"><div className="ic c-sky"><Icon name="timer" /></div><div><b>{s.examAvg}</b><span>moyenne examens ({s.examsCount})</span></div></div>
+        </div>
       </div>
 
       <h2>Activité quotidienne</h2>
       <div className="card">
         <div className="chart" role="img" aria-label="Révisions par jour sur 30 jours">
           {s.days.map((d) => (
-            <div key={d.k} title={`${d.k} : ${d.n}`} style={{ height: `${(d.n / max) * 100}%` }} />
+            <div key={d.k} className={d.n ? '' : 'zero'} title={`${new Date(d.k).toLocaleDateString('fr-FR')} : ${d.n} révision(s)`} style={{ height: `${(d.n / max) * 100}%` }} />
           ))}
         </div>
       </div>
@@ -111,7 +118,7 @@ export function StatsView() {
       <div className="card">
         <div className="chart" style={{ height: 90 }}>
           {s.forecast.map((d) => (
-            <div key={d.label} title={`${d.n}`} style={{ height: `${(d.n / fmax) * 100}%`, background: 'var(--accent)' }} />
+            <div key={d.label} title={`${d.n}`} style={{ height: `${(d.n / fmax) * 100}%`, background: 'linear-gradient(180deg, var(--accent), #ffd97a)' }} />
           ))}
         </div>
         <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6 }}>
