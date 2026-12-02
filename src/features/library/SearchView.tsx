@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { db } from '../../lib/db';
 import { findAll, norm, type Snippet } from '../../lib/text';
-import { Icon, go } from '../../ui/kit';
+import { EmptyArt, Icon, go } from '../../ui/kit';
 
 interface Hit {
   docId: string;
@@ -63,11 +63,17 @@ export function SearchView({ q }: { q: string }) {
         <button type="button" className="btn icon ghost" aria-label="Retour" onClick={() => go('/library')}>
           <Icon name="back" />
         </button>
-        <input className="input" style={{ flex: 1 }} type="search" autoFocus placeholder="Rechercher…" value={value} onChange={(e) => setValue(e.target.value)} />
+        <input className="input" style={{ flex: 1, minHeight: 52, borderRadius: 16 }} type="search" autoFocus placeholder="Rechercher…" value={value} onChange={(e) => setValue(e.target.value)} />
         <button className="btn primary">Chercher</button>
       </form>
       {hits === null && <p className="muted">Recherche…</p>}
-      {hits && !hits.length && !cards.length && q && <p className="muted">Aucun résultat pour « {q} ».</p>}
+      {hits && !hits.length && !cards.length && q && (
+        <div className="empty">
+          <EmptyArt kind="search" />
+          <b>Aucun résultat pour « {q} »</b>
+          <span>Vérifie l'orthographe ou essaie un mot plus court. Les accents et majuscules sont ignorés.</span>
+        </div>
+      )}
       {hits && hits.length > 0 && (
         <>
           <h2>Documents ({hits.length})</h2>

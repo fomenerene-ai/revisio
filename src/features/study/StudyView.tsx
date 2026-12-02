@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { db, type Card } from '../../lib/db';
 import { preview, schedule, type Grade } from '../../lib/srs';
 import { shuffle } from '../../lib/text';
-import { Icon, go, plural } from '../../ui/kit';
+import { Confetti, EmptyArt, Icon, go, plural } from '../../ui/kit';
 
 const L = (i: number) => String.fromCharCode(65 + i);
 const SESSION_MAX = 100;
@@ -69,20 +69,38 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
 
   if (!card) {
     const total = stats.ok + stats.ko;
+    const pct = total ? Math.round((stats.ok / total) * 100) : 0;
     return (
       <div className="page study">
-        <div className="card" style={{ textAlign: 'center', padding: 32 }}>
-          <h1>{total ? 'Session terminée' : 'Rien à réviser'}</h1>
+        {total > 0 && pct >= 60 && <Confetti />}
+        <div className="card result">
           {total > 0 ? (
-            <p>
-              {plural(total, 'réponse', 'réponses')} · {Math.round((stats.ok / total) * 100)} % de réussite
-            </p>
+            <>
+              <div className="ring lg" style={{ ['--p' as string]: pct, ['--c' as string]: pct >= 60 ? 'var(--ok)' : 'var(--warn)' }}>
+                <div>
+                  <b>{pct} %</b>
+                  <span>réussite</span>
+                </div>
+              </div>
+              <h1>{pct >= 80 ? 'Excellent travail !' : pct >= 60 ? 'Bien joué !' : 'Session terminée'}</h1>
+              <p className="muted" style={{ margin: 0 }}>
+                {plural(total, 'réponse', 'réponses')} · {stats.ok} justes · {stats.ko} à retravailler. Les cartes ratées reviendront bientôt.
+              </p>
+            </>
           ) : (
-            <p className="muted">Toutes les cartes sont à jour. Reviens plus tard, ou entraîne-toi librement.</p>
+            <>
+              <EmptyArt kind="done" />
+              <h1>Tout est à jour</h1>
+              <p className="muted" style={{ margin: 0 }}>Aucune carte à revoir pour l'instant. Reviens plus tard, ou entraîne-toi librement.</p>
+            </>
           )}
-          <div className="row" style={{ justifyContent: 'center' }}>
+          <div className="row" style={{ justifyContent: 'center', marginTop: 8 }}>
             <button className="btn" onClick={back}>Retour</button>
-            {deckId !== 'all' && <button className="btn primary" onClick={() => go(`/study/${deckId}?libre=1&t=${Date.now()}`)}>Entraînement libre</button>}
+            {deckId !== 'all' && (
+              <button className="btn primary" onClick={() => go(`/study/${deckId}?libre=1&t=${Date.now()}`)}>
+                <Icon name="refresh" /> Entraînement libre
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -95,24 +113,26 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
 
   return (
     <div className="page study">
-      <div className="row">
+      <div className="study-top">
         <button className="btn icon ghost" aria-label="Quitter" onClick={back}>
           <Icon name="close" />
         </button>
-        <b style={{ flex: 1 }}>{title}</b>
-        <span className="muted small">
-          {idx + 1} / {queue.length} · ✓ {stats.ok} · ✗ {stats.ko}
+        <b>{title}</b>
+        <span className="score-pill" aria-label={`${stats.ok} justes, ${stats.ko} fausses`}>
+          <span className="g">✓ {stats.ok}</span>
+          <span className="r">✗ {stats.ko}</span>
+          <span className="muted">{idx + 1}/{queue.length}</span>
         </span>
       </div>
-      <div className="progress">
-        <i style={{ width: `${(idx / queue.length) * 100}%` }} />
+      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={idx}>
+        <i style={{ width: `${Math.max(3, (idx / queue.length) * 100)}%` }} />
       </div>
 
       {isQcm ? (
         <div className="stack">
-          <div className="flash" style={{ minHeight: 0 }}>
+          <div className="q-card">
+            <span className="tag" style={{ margin: '0 0 10px' }}>{multi ? 'Plusieurs réponses possibles' : 'Une seule réponse'}</span>
             <div>{card.front}</div>
-            {multi && <div className="muted small">Plusieurs réponses possibles.</div>}
           </div>
           {card.options.map((o, i) => {
             const cls = shown ? (card.correct.includes(i) ? 'good' : picked.includes(i) ? 'wrong' : '') : picked.includes(i) ? 'sel' : '';
@@ -129,46 +149,58 @@ export function StudyView({ deckId, practice }: { deckId: string; practice: bool
             );
           })}
           {shown && (
-            <div className="explain">
-              <b style={{ color: isRight ? 'var(--ok)' : 'var(--bad)' }}>{isRight ? 'Bonne réponse.' : `Réponse : ${card.correct.map(L).join(', ')}.`}</b>
-              {card.explanation && <div style={{ marginTop: 6 }}>{card.explanation}</div>}
-              {card.sourcePage && <SourceLink deckId={card.deckId} page={card.sourcePage} />}
+            <div className={`explain ${isRight ? 'good' : 'bad'}`}>
+              <span className="ic"><Icon name={isRight ? 'check' : 'close'} /></span>
+              <div>
+                <b>{isRight ? 'Bonne réponse !' : `Pas tout à fait. Réponse : ${card.correct.map(L).join(', ')}`}</b>
+                {card.explanation && <div style={{ marginTop: 4 }}>{card.explanation}</div>}
+                {card.sourcePage && <SourceLink deckId={card.deckId} page={card.sourcePage} />}
+              </div>
             </div>
           )}
-          {!shown ? (
-            <button className="btn primary" disabled={!picked.length} onClick={() => setShown(true)}>
-              Valider
-            </button>
-          ) : (
-            <button className="btn primary" onClick={() => next(isRight ? (fast ? 3 : 2) : 0, isRight)}>
-              Suivante
-            </button>
-          )}
+          <div className="sticky-foot">
+            {!shown ? (
+              <button className="btn primary lg block" disabled={!picked.length} onClick={() => setShown(true)}>
+                Valider
+              </button>
+            ) : (
+              <button className={`btn lg block ${isRight ? 'primary' : 'sun'}`} onClick={() => next(isRight ? (fast ? 3 : 2) : 0, isRight)}>
+                Continuer
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <>
-          <div className="flash" onClick={() => setShown(true)} role="button" tabIndex={0}>
-            <div>{card.front}</div>
-            {shown ? (
-              <div className="back">
-                {card.back}
+          <div key={idx} className={`flip ${shown ? 'shown' : ''}`} onClick={() => setShown(true)} role="button" tabIndex={0} aria-label={shown ? 'Réponse affichée' : 'Retourner la carte'}>
+            <div className="flip-inner">
+              <div className="face front">
+                <span className="tag lbl">Question</span>
+                <div>{card.front}</div>
+                <div className="hint">Touche la carte ou appuie sur <kbd>Espace</kbd></div>
+              </div>
+              <div className="face back">
+                <span className="tag done lbl">Réponse</span>
+                <div className="muted small" style={{ fontWeight: 700 }}>{card.front}</div>
+                <div>{card.back}</div>
                 {card.sourcePage && <SourceLink deckId={card.deckId} page={card.sourcePage} />}
               </div>
-            ) : (
-              <div className="muted small">Touche pour voir la réponse</div>
-            )}
+            </div>
           </div>
           {shown ? (
-            <div className="grades">
-              {(['À revoir', 'Difficile', 'Bien', 'Facile'] as const).map((label, g) => (
-                <button key={label} className={`btn g${g}`} onClick={() => next(g as Grade, g > 0)}>
-                  {label}
-                  <small>{preview(card, g as Grade)}</small>
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="grades">
+                {(['À revoir', 'Difficile', 'Bien', 'Facile'] as const).map((label, g) => (
+                  <button key={label} className={`btn g${g}`} onClick={() => next(g as Grade, g > 0)}>
+                    {label}
+                    <small>{preview(card, g as Grade)}</small>
+                  </button>
+                ))}
+              </div>
+              <p className="muted tiny" style={{ textAlign: 'center' }}>Raccourcis : <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></p>
+            </>
           ) : (
-            <button className="btn primary" style={{ width: '100%', marginTop: 16 }} onClick={() => setShown(true)}>
+            <button className="btn primary lg block" style={{ marginTop: 20 }} onClick={() => setShown(true)}>
               Afficher la réponse
             </button>
           )}
@@ -185,8 +217,8 @@ function SourceLink({ deckId, page }: { deckId: string; page: number }) {
   }, [deckId]);
   if (!docId) return <div className="muted small" style={{ marginTop: 6 }}>Source : page {page}</div>;
   return (
-    <div className="small" style={{ marginTop: 6 }}>
-      <a href={`#/doc/${docId}?page=${page}`}>Voir la page {page} du cours</a>
+    <div className="small" style={{ marginTop: 6 }} onClick={(e) => e.stopPropagation()}>
+      <a href={`#/doc/${docId}?page=${page}`}>📖 Voir la page {page} du cours</a>
     </div>
   );
 }

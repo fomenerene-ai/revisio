@@ -22,17 +22,111 @@ const P = {
   close: 'M6 6l12 12M18 6L6 18',
   play: 'M7 4l13 8-13 8z',
   timer: 'M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 9v4l2 2M9 2h6',
-  home: 'M3 11l9-7 9 7v9H3z',
+  home: 'M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   tag: 'M3 12V4h8l10 10-8 8zM7.5 8.5h.01',
+  flame: 'M12 22c4 0 7-2.7 7-7 0-3.5-2.2-5.6-3.6-7.6-.4 1.8-1.4 3-2.6 3.6.2-3.2-1-6.3-3.8-8 .3 3.4-1.6 5.3-3 7.2C4.8 11.8 5 13.4 5 15c0 4.3 3 7 7 7z',
+  trophy: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3',
+  target: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 12h.01',
+  clock: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2',
+  book: 'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M19 19v2H6',
+  edit: 'M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4',
+  trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+  move: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM10 13h6M13 10l3 3-3 3',
+  share: 'M12 15V3M7 8l5-5 5 5M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6',
+  download: 'M12 3v12M7 10l5 5 5-5M5 21h14',
+  sun: 'M12 17a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM12 1v2M12 21v2M4.2 4.2l1.4 1.4M18.4 18.4l1.4 1.4M1 12h2M21 12h2M4.2 19.8l1.4-1.4M18.4 5.6l1.4-1.4',
+  moon: 'M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z',
+  monitor: 'M3 4h18v12H3zM8 20h8M12 16v4',
+  key: 'M15 7a4 4 0 1 1-3.7 5.5L4 20H2v-3l2-2h2v-2h2l1.3-1.3A4 4 0 0 1 15 7zM16.5 8.5h.01',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+  bolt: 'M13 2L4 14h7l-1 8 9-12h-7z',
+  refresh: 'M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7',
+  xcircle: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15 9l-6 6M9 9l6 6',
+  ok: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8 12l3 3 5-6',
+  calendar: 'M4 6h16v15H4zM4 10h16M8 3v4M16 3v4',
+  layers: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5',
 } as const;
 
 export type IconName = keyof typeof P;
 
 export function Icon({ name }: { name: IconName }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d={P[name]} />
     </svg>
+  );
+}
+
+/* ---------- Couleurs de marque, attribuées de façon stable ---------- */
+export const PALETTE = ['#6c4dff', '#ff9a3d', '#1fb58a', '#3d8bff', '#ff6fae', '#f0546a', '#d4a017', '#8b5cf6'];
+export function colorFor(id: string): string {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return PALETTE[h % PALETTE.length] ?? '#6c4dff';
+}
+
+/* ---------- Illustrations des écrans vides ---------- */
+export function EmptyArt({ kind }: { kind: 'folder' | 'cards' | 'search' | 'done' }) {
+  const body = {
+    folder: (
+      <>
+        <rect x="30" y="38" width="120" height="82" rx="14" fill="#ffc23d" />
+        <path d="M30 52a14 14 0 0 1 14-14h30l12 12h50a14 14 0 0 1 14 14v6H30z" fill="#ffd56b" />
+        <rect x="58" y="22" width="56" height="70" rx="8" fill="#fff" stroke="#ebe3d8" strokeWidth="2" transform="rotate(-8 86 57)" />
+        <rect x="74" y="18" width="56" height="70" rx="8" fill="#fff" stroke="#ebe3d8" strokeWidth="2" />
+        <path d="M86 38h32M86 48h24M86 58h28" stroke="#6c4dff" strokeWidth="5" strokeLinecap="round" />
+        <rect x="30" y="66" width="120" height="54" rx="14" fill="#ffc23d" />
+      </>
+    ),
+    cards: (
+      <>
+        <rect x="36" y="34" width="78" height="96" rx="14" fill="#ff8fb8" transform="rotate(-14 75 82)" />
+        <rect x="62" y="22" width="82" height="100" rx="14" fill="#6c4dff" />
+        <path d="M86 70l12 12 24-26" fill="none" stroke="#ffc23d" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+        <circle cx="150" cy="30" r="8" fill="#1fb58a" />
+        <circle cx="30" cy="120" r="5" fill="#3d8bff" />
+      </>
+    ),
+    search: (
+      <>
+        <circle cx="80" cy="66" r="40" fill="#efeaff" stroke="#6c4dff" strokeWidth="10" />
+        <path d="M110 96l30 30" stroke="#6c4dff" strokeWidth="14" strokeLinecap="round" />
+        <path d="M64 60h32M64 74h22" stroke="#ffc23d" strokeWidth="7" strokeLinecap="round" />
+      </>
+    ),
+    done: (
+      <>
+        <circle cx="90" cy="72" r="52" fill="#dcf6ec" />
+        <circle cx="90" cy="72" r="36" fill="#1fb58a" />
+        <path d="M74 72l11 11 22-24" fill="none" stroke="#fff" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M30 30l6 6M150 24l-5 8M156 110l-8-3M26 112l8-4" stroke="#ffc23d" strokeWidth="5" strokeLinecap="round" />
+      </>
+    ),
+  }[kind];
+  return (
+    <svg className="art" viewBox="0 0 180 145" aria-hidden="true">
+      {body}
+    </svg>
+  );
+}
+
+/* ---------- Confettis (fin de session réussie) ---------- */
+export function Confetti() {
+  const [pieces] = useState(() =>
+    Array.from({ length: 90 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 0.6,
+      dur: 1.8 + Math.random() * 1.6,
+      color: PALETTE[i % PALETTE.length],
+      rot: Math.random() * 360,
+    })),
+  );
+  return (
+    <div className="confetti" aria-hidden="true">
+      {pieces.map((p, i) => (
+        <i key={i} style={{ left: `${p.left}%`, background: p.color, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, transform: `rotate(${p.rot}deg)` }} />
+      ))}
+    </div>
   );
 }
 
@@ -77,7 +171,8 @@ export function Toasts() {
     <div className="toasts" role="status" aria-live="polite">
       {list.map((t) => (
         <div key={t.id} className={`toast ${t.kind}`}>
-          {t.msg}
+          <span className="dot" aria-hidden="true" />
+          <span>{t.msg}</span>
         </div>
       ))}
     </div>
@@ -177,6 +272,7 @@ export interface MenuItem {
   label: string;
   onClick: () => void;
   danger?: boolean;
+  icon?: IconName;
 }
 export function useMenu() {
   const [state, setState] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -209,6 +305,7 @@ export function useMenu() {
               it.onClick();
             }}
           >
+            {it.icon && <Icon name={it.icon} />}
             {it.label}
           </button>
         ))}

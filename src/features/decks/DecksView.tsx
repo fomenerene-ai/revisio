@@ -2,7 +2,8 @@
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, folderPath } from '../../lib/db';
 import { importDeckFile } from '../../lib/transfer';
-import { Icon, go, pickFiles, plural, toast } from '../../ui/kit';
+import { EmptyArt, Icon, go, pickFiles, plural, toast } from '../../ui/kit';
+import { DeckCard } from '../library/Cards';
 
 export function DecksView() {
   const data = useLiveQuery(async () => {
@@ -25,7 +26,7 @@ export function DecksView() {
     <div className="page">
       <div className="head">
         <div style={{ flex: 1 }}>
-          <h1>Réviser</h1>
+          <h1>Mes révisions</h1>
           <div className="muted">{totalDue ? `${plural(totalDue, 'carte à revoir', 'cartes à revoir')} aujourd'hui` : 'Rien à revoir pour le moment.'}</div>
         </div>
         <button
@@ -45,36 +46,37 @@ export function DecksView() {
           <Icon name="upload" /> Importer un paquet
         </button>
         <button className="btn primary" disabled={!totalDue} onClick={() => go('/study/all')}>
-          <Icon name="play" /> Tout réviser
+          <Icon name="play" /> Réviser tout ({totalDue})
         </button>
       </div>
 
       {data && !data.length && (
         <div className="empty">
-          <p>Aucun QCM ni paquet de flashcards.</p>
-          <p className="small">Ouvre un document du classeur et touche « Générer ».</p>
-          <button className="btn primary" onClick={() => go('/library')}>Aller au classeur</button>
+          <EmptyArt kind="cards" />
+          <b>Aucun QCM ni paquet pour l'instant</b>
+          <span>Ouvre un cours dans le classeur et touche « Générer » : Claude prépare tes questions en une minute.</span>
+          <button className="btn primary" style={{ marginTop: 10 }} onClick={() => go('/library')}>
+            <Icon name="folder" /> Aller au classeur
+          </button>
         </div>
       )}
 
-      <div className="grid">
-        {data?.map(({ deck, total, due, path }) => (
-          <div key={deck.id} className="tile" role="button" tabIndex={0} onClick={() => go(`/deck/${deck.id}`)}>
-            <div className="ic" style={{ color: 'var(--accent)' }}>
-              <Icon name={deck.kind === 'qcm' ? 'check' : 'cards'} />
-            </div>
-            <div style={{ minWidth: 0 }}>
-              <div className="t">{deck.name}</div>
-              <div className="m">
-                {deck.kind === 'qcm' ? 'QCM' : 'Flashcards'} · {plural(total, 'élément', 'éléments')}
-                {path ? ` · ${path}` : ''}
-              </div>
-              {due > 0 && <span className="tag on">{due} à revoir</span>}
-              {deck.tags.map((t) => <span key={t} className="tag">#{t}</span>)}
-            </div>
+      {!!data?.length && (
+        <>
+          {data.some((r) => r.due) && <h2>À revoir aujourd'hui <span className="count">{data.filter((r) => r.due).length}</span></h2>}
+          <div className="grid">
+            {data.filter((r) => r.due).map((r) => (
+              <DeckCard key={r.deck.id} deck={r.deck} total={r.total} due={r.due} path={r.path} />
+            ))}
           </div>
-        ))}
-      </div>
+          {data.some((r) => !r.due) && <h2>À jour <span className="count">{data.filter((r) => !r.due).length}</span></h2>}
+          <div className="grid">
+            {data.filter((r) => !r.due).map((r) => (
+              <DeckCard key={r.deck.id} deck={r.deck} total={r.total} due={0} path={r.path} />
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }

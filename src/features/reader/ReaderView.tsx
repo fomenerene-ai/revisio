@@ -226,25 +226,27 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
         <span className="spacer" />
         {doc.kind !== 'image' && (
           <form
-            className="row"
-            style={{ gap: 4 }}
+            className="pager"
             onSubmit={(e) => {
               e.preventDefault();
               const v = Number(new FormData(e.currentTarget).get('p'));
               if (v >= 1 && v <= doc.pageCount) scrollToPage(v);
             }}
           >
-            <input key={page} name="p" className="input" style={{ width: 64, minHeight: 40, textAlign: 'center' }} defaultValue={page} inputMode="numeric" aria-label="Aller à la page" />
-            <span className="muted small">/ {doc.pageCount}</span>
+            <span>Page</span>
+            <input key={page} name="p" className="input" defaultValue={page} inputMode="numeric" aria-label="Aller à la page" />
+            <span>sur {doc.pageCount}</span>
           </form>
         )}
+        <div className="group">
         <button className="btn icon ghost" aria-label="Dézoomer" onClick={() => setScale((s) => Math.max(0.5, +(s - 0.15).toFixed(2)))}>
           <Icon name="zoomOut" />
         </button>
         <button className="btn icon ghost" aria-label="Zoomer" onClick={() => setScale((s) => Math.min(3, +(s + 0.15).toFixed(2)))}>
           <Icon name="zoomIn" />
         </button>
-        <button className={`btn icon ${side ? '' : 'ghost'}`} aria-label="Surlignages et notes" onClick={() => setSide((v) => !v)}>
+        </div>
+        <button className={`btn icon ${side ? 'soft' : 'ghost'}`} aria-label="Surlignages et notes" onClick={() => setSide((v) => !v)}>
           <Icon name="note" />
         </button>
         <button className="btn primary" onClick={() => setGen(true)} disabled={doc.kind === 'image'}>
@@ -288,8 +290,9 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
 
         {side && (
           <aside className="side" aria-label="Surlignages et notes">
-            <div className="row" style={{ marginBottom: 8 }}>
-              <b>Surlignages ({highlights.length})</b>
+            <div className="row" style={{ marginBottom: 12 }}>
+              <b style={{ fontSize: 17 }}>Mes annotations</b>
+              <span className="tag" style={{ margin: 0 }}>{highlights.length}</span>
               <span className="spacer" />
               <button className="btn icon ghost" aria-label="Fermer" onClick={() => setSide(false)}>
                 <Icon name="close" />
@@ -303,7 +306,13 @@ export function ReaderView({ docId, startPage }: { docId: string; startPage: num
                 onCard={() => setCardFrom({ page: active.page, text: active.text, rects: [], x: 0, y: 0 })}
               />
             )}
-            {!sortedHl.length && <p className="muted small">Sélectionne du texte pour surligner, annoter ou créer une carte.</p>}
+            {!sortedHl.length && (
+              <div className="empty" style={{ padding: '24px 8px' }}>
+                <span className="kpi"><span className="ic c-sun"><Icon name="edit" /></span></span>
+                <b style={{ fontSize: 16 }}>Aucune annotation</b>
+                <span className="small">Sélectionne du texte pour le surligner, l'annoter ou en faire une flashcard.</span>
+              </div>
+            )}
             <div className="stack">
               {sortedHl.map((h) => (
                 <div key={h.id} className={`hl-item ${h.color}`} onClick={() => (setActive(h), scrollToPage(h.page))}>

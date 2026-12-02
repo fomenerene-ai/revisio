@@ -1,5 +1,21 @@
-export type Theme = 'dark' | 'light';
+export type Theme = 'auto' | 'light' | 'dark';
+
+let media: MediaQueryList | null = null;
+let current: Theme = 'auto';
+
+function resolve(t: Theme): 'light' | 'dark' {
+  if (t !== 'auto') return t;
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+/** Applique le thème ; en mode auto, suit le réglage du système en direct. */
 export function applyTheme(t: Theme): void {
-  document.documentElement.dataset.theme = t;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t === 'dark' ? '#11151c' : '#f5f3ee');
+  current = t;
+  const r = resolve(t);
+  document.documentElement.dataset.theme = r;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', r === 'dark' ? '#17142a' : '#6c4dff');
+  if (!media && window.matchMedia) {
+    media = window.matchMedia('(prefers-color-scheme: dark)');
+    media.addEventListener('change', () => current === 'auto' && applyTheme('auto'));
+  }
 }

@@ -23,6 +23,7 @@ export interface Doc {
   createdAt: number;
   lastOpenedAt?: number;
   lastPage?: number;
+  thumb?: string; // vignette de la page 1 (data URL JPEG), non indexée
 }
 
 export interface DocBlob {
