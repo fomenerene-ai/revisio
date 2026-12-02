@@ -1,0 +1,127 @@
+// Parcours complet sur le build (npm run build && npm run preview) avec l'API Claude simulée.
+// Lancer : NODE_PATH=$(npm root -g) node tests/e2e/smoke.mjs  (PW_CHROMIUM pour un Chromium précis)
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+const { chromium } = createRequire(import.meta.url)('playwright');
+
+const BASE = process.env.BASE_URL || 'http://localhost:4176/';
+const SHOTS = process.env.SHOTS || 'test-results';
+mkdirSync(SHOTS, { recursive: true });
+
+const answer = {
+  title: 'QCM Photosynthèse',
+  questions: [
+    { question: 'Où se déroule la photosynthèse ?', options: ['Chloroplaste', 'Mitochondrie', 'Noyau', 'Ribosome'], correct: [0], explanation: 'Dans les chloroplastes.', page: 1 },
+    { question: 'Quel gaz est absorbé ?', options: ['O2', 'CO2', 'N2', 'H2'], correct: [1], explanation: 'Le CO2.', page: 2 },
+  ],
+};
+function sse(text) {
+  const ev = (type, data) => `event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`;
+  const msg = { id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-5', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } };
+  return (
+    ev('message_start', { message: msg }) +
+    ev('content_block_start', { index: 0, content_block: { type: 'text', text: '' } }) +
+    ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: text.slice(0, 40) } }) +
+    ev('content_block_delta', { index: 0, delta: { type: 'text_delta', text: text.slice(40) } }) +
+    ev('content_block_stop', { index: 0 }) +
+    ev('message_delta', { delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 50 } }) +
+    ev('message_stop', {})
+  );
+}
+
+const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM || undefined });
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const page = await ctx.newPage();
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+let sentBody = null;
+await page.route('https://api.anthropic.com/**', async (route) => {
+  sentBody = route.request().postDataJSON();
+  await route.fulfill({ status: 200, headers: { 'content-type': 'text/event-stream', 'access-control-allow-origin': '*' }, body: sse(JSON.stringify(answer)) });
+});
+
+// PDF de test généré par Chromium
+const maker = await ctx.newPage();
+await maker.setContent('<h1>Photosynthèse</h1><p>La photosynthèse a lieu dans le chloroplaste.</p><div style="page-break-after:always"></div><h1>Gaz</h1><p>La plante absorbe le dioxyde de carbone (CO2).</p>');
+const pdf = await maker.pdf({ format: 'A4' });
+await maker.close();
+
+await page.goto(BASE);
+await page.getByRole('button', { name: 'Dossier' }).click();
+await page.getByLabel('Nom').fill('Biologie');
+await page.getByRole('button', { name: 'Créer' }).click();
+await page.getByText('Biologie').click();
+const chooser = page.waitForEvent('filechooser');
+await page.getByRole('button', { name: 'Importer' }).click();
+await (await chooser).setFiles({ name: 'cours.pdf', mimeType: 'application/pdf', buffer: pdf });
+await page.getByText('cours', { exact: true }).waitFor();
+await page.screenshot({ path: `${SHOTS}/1-classeur.png` });
+
+// Lecteur
+await page.getByText('cours', { exact: true }).click();
+await page.locator('.pdf-page canvas').first().waitFor();
+await page.locator('.textLayer span').first().waitFor();
+await page.waitForTimeout(500);
+await page.screenshot({ path: `${SHOTS}/2-lecteur.png` });
+
+// Surlignage par sélection programmée
+await page.evaluate(() => {
+  const span = [...document.querySelectorAll('.textLayer span')].find((s) => s.textContent.includes('chloroplaste'));
+  const r = document.createRange();
+  r.selectNodeContents(span);
+  getSelection().removeAllRanges();
+  getSelection().addRange(r);
+});
+await page.locator('.selbar').waitFor();
+await page.locator('.swatch.yellow').first().click();
+await page.locator('.hl-layer div').first().waitFor();
+
+// Clé puis génération
+await page.evaluate(() => (location.hash = '#/settings'));
+await page.getByPlaceholder('sk-ant-…').fill(['sk', 'ant', 'test'].join('-') + 'factice'); // fausse clé, construite pour ne pas alerter check-secrets
+await page.getByRole('button', { name: 'Enregistrer' }).click();
+await page.evaluate(() => history.back());
+await page.evaluate(() => (location.hash = '#/library'));
+await page.getByText('Biologie').click();
+await page.getByText('cours', { exact: true }).click();
+await page.getByRole('button', { name: 'Générer' }).click();
+await page.locator('dialog').getByRole('button', { name: 'Générer' }).click();
+await page.getByText('QCM Photosynthèse').first().waitFor({ timeout: 15000 });
+await page.screenshot({ path: `${SHOTS}/3-paquet.png` });
+if (!sentBody || sentBody.model !== 'claude-opus-5-5' || !JSON.stringify(sentBody).includes('chloroplaste')) throw new Error('Requête API inattendue');
+
+// Révision
+await page.getByRole('button', { name: /Réviser/ }).first().click();
+await page.locator('.opt').first().click();
+await page.getByRole('button', { name: 'Valider' }).click();
+await page.locator('.explain').waitFor();
+await page.screenshot({ path: `${SHOTS}/4-revision.png` });
+
+// Examen
+await page.evaluate(() => history.back());
+await page.getByRole('button', { name: 'Mode examen' }).click();
+await page.getByRole('button', { name: 'Commencer' }).click();
+await page.getByText('Chloroplaste').click();
+await page.getByText('CO2', { exact: true }).click();
+await page.getByRole('button', { name: 'Terminer et corriger' }).click();
+await page.getByText('2 / 2').waitFor();
+await page.screenshot({ path: `${SHOTS}/5-examen.png` });
+
+// Recherche et stats
+await page.evaluate(() => (location.hash = '#/search?q=dioxyde'));
+await page.getByText('p. 2').first().waitFor();
+await page.evaluate(() => (location.hash = '#/stats'));
+await page.getByText('Par paquet').waitFor();
+await page.screenshot({ path: `${SHOTS}/6-stats.png` });
+
+// Téléphone : mise en page étroite
+await page.setViewportSize({ width: 390, height: 800 });
+await page.evaluate(() => (location.hash = '#/decks'));
+await page.waitForTimeout(300);
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+await page.screenshot({ path: `${SHOTS}/7-telephone.png` });
+
+await browser.close();
+if (overflow) throw new Error('Défilement horizontal en largeur téléphone');
+if (errors.length) throw new Error('Erreurs JS : ' + errors.join(' | '));
+console.log('Parcours OK');

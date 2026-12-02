@@ -1,0 +1,22 @@
+# Revisio : mémoire projet
+
+QCM et flashcards générés par Claude depuis des PDF, lecteur, classeur. PWA 100 % locale (tablette Android).
+Voir `README.md` pour les commandes et la carte du code.
+
+## Décisions
+
+- Stack alignée sur Lectio : React 19, TypeScript strict, Vite, vite-plugin-pwa, Dexie.
+- Génération : `@anthropic-ai/sdk` appelé depuis le navigateur (`dangerouslyAllowBrowser`), clé saisie
+  par l'utilisateur et stockée dans IndexedDB, jamais exportée. Choix utilisateur : pas de proxy.
+- Modèle par défaut `claude-opus-5-5`, effort `high`, sortie structurée `betaZodOutputFormat`, streaming,
+  `fallbacks: 'default'` (beta `server-side-fallback-2026-07-01`) sauf pour Haiku.
+- Bloc document en `cache_control` : régénérer sur la même plage coûte moins cher.
+- PDF scanné (moins de 40 caractères utiles par page) : envoi du PDF en base64 (32 Mo max).
+- Documents non PDF : découpés en « pages » logiques de 12 paragraphes.
+- Surlignage PDF : rectangles en fractions de page. Texte : passage + index de paragraphe.
+
+## Conventions
+
+- Interface en français, tutoiement. Jamais de tiret cadratin ou demi-cadratin dans les textes visibles.
+- Schéma Dexie : ne jamais modifier `version(1)`, ajouter `version(n+1)` avec migration.
+- Cibles tactiles d'au moins 44 px.

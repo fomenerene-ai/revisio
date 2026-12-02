@@ -1,0 +1,208 @@
+// Détail d'un paquet : actions, statistiques rapides, liste et édition des cartes.
+import { useLiveQuery } from 'dexie-react-hooks';
+import { useState } from 'react';
+import { db, deleteDeck, uid, type Card } from '../../lib/db';
+import { newSrs } from '../../lib/srs';
+import { exportDeckAnki, exportDeckJson } from '../../lib/transfer';
+import { ConfirmDialog, Dialog, Icon, go, plural, relDate, toast } from '../../ui/kit';
+
+const L = (i: number) => String.fromCharCode(65 + i);
+
+export function DeckView({ deckId }: { deckId: string }) {
+  const deck = useLiveQuery(() => db.decks.get(deckId), [deckId]);
+  const cards = useLiveQuery(() => db.cards.where('deckId').equals(deckId).sortBy('createdAt'), [deckId]);
+  const doc = useLiveQuery(async () => (deck?.docId ? db.docs.get(deck.docId) : undefined), [deck?.docId]);
+  const exams = useLiveQuery(() => db.exams.where('deckId').equals(deckId).reverse().sortBy('ts'), [deckId]);
+  const [edit, setEdit] = useState<Card | null>(null);
+  const [del, setDel] = useState(false);
+
+  if (deck === undefined) return null;
+  if (!deck) return <div className="page empty">Paquet introuvable.</div>;
+  const now = Date.now();
+  const due = cards?.filter((c) => c.due <= now).length ?? 0;
+  const learned = cards?.filter((c) => c.reps > 0).length ?? 0;
+  const isQcm = deck.kind === 'qcm';
+
+  const blank = (): Card => ({
+    ...newSrs(),
+    id: '',
+    deckId,
+    front: '',
+    back: '',
+    options: isQcm ? ['', '', '', ''] : [],
+    correct: isQcm ? [0] : [],
+    explanation: '',
+    sourcePage: null,
+    createdAt: Date.now(),
+  });
+
+  return (
+    <div className="page">
+      <div className="head">
+        <button className="btn icon ghost" aria-label="Retour" onClick={() => go('/decks')}>
+          <Icon name="back" />
+        </button>
+        <div style={{ flex: 1, minWidth: 200 }}>
+          <h1>{deck.name}</h1>
+          <div className="muted small">
+            {isQcm ? 'QCM' : 'Flashcards'} · créé le {relDate(deck.createdAt)}
+            {doc && (
+              <>
+                {' · source : '}
+                <a href={`#/doc/${doc.id}`}>{doc.name}</a>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="row" style={{ marginBottom: 16 }}>
+        <button className="btn primary" disabled={!cards?.length} onClick={() => go(`/study/${deckId}`)}>
+          <Icon name="play" /> Réviser {due ? `(${due})` : ''}
+        </button>
+        {isQcm && (
+          <button className="btn" disabled={!cards?.length} onClick={() => go(`/exam/${deckId}`)}>
+            <Icon name="timer" /> Mode examen
+          </button>
+        )}
+        <button className="btn" onClick={() => setEdit(blank())}>
+          <Icon name="plus" /> Ajouter
+        </button>
+        <span className="spacer" />
+        <button className="btn" onClick={() => exportDeckJson(deckId)}>Partager (.json)</button>
+        <button className="btn" onClick={() => exportDeckAnki(deckId)}>Export Anki</button>
+        <button className="btn danger" onClick={() => setDel(true)}>Supprimer</button>
+      </div>
+
+      <div className="grid" style={{ marginBottom: 8 }}>
+        <div className="card stat"><b>{cards?.length ?? 0}</b><span>{isQcm ? 'questions' : 'cartes'}</span></div>
+        <div className="card stat"><b>{due}</b><span>à revoir maintenant</span></div>
+        <div className="card stat"><b>{learned}</b><span>déjà vues</span></div>
+        {isQcm && (
+          <div className="card stat">
+            <b>{exams?.[0] ? `${Math.round((exams[0].score / exams[0].total) * 100)} %` : '-'}</b>
+            <span>dernier examen{exams?.length ? ` (${plural(exams.length, 'tentative', 'tentatives')})` : ''}</span>
+          </div>
+        )}
+      </div>
+
+      <h2>{isQcm ? 'Questions' : 'Cartes'}</h2>
+      <div className="stack">
+        {cards?.map((c, i) => (
+          <div key={c.id} className="card" role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => setEdit(c)}>
+            <div className="row" style={{ alignItems: 'flex-start' }}>
+              <b className="muted">{i + 1}.</b>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontWeight: 600 }}>{c.front}</div>
+                {isQcm ? (
+                  <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                    {c.options.map((o, k) => (
+                      <li key={k} style={{ color: c.correct.includes(k) ? 'var(--ok)' : undefined }}>
+                        {L(k)}. {o}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <div className="muted" style={{ marginTop: 4 }}>{c.back}</div>
+                )}
+              </div>
+              {c.sourcePage && <span className="tag">p. {c.sourcePage}</span>}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {edit && <CardEditor card={edit} isQcm={isQcm} onClose={() => setEdit(null)} />}
+      <ConfirmDialog
+        open={del}
+        title="Supprimer ce paquet ?"
+        text="Les cartes, la progression et les résultats d'examen seront supprimés."
+        confirm="Supprimer"
+        onClose={() => setDel(false)}
+        onConfirm={async () => {
+          await deleteDeck(deckId);
+          toast('Paquet supprimé.', 'ok');
+          go('/decks');
+        }}
+      />
+    </div>
+  );
+}
+
+function CardEditor({ card, isQcm, onClose }: { card: Card; isQcm: boolean; onClose: () => void }) {
+  const [c, setC] = useState<Card>(card);
+  const isNew = !card.id;
+  const valid = c.front.trim() && (isQcm ? c.options.filter((o) => o.trim()).length >= 2 && c.correct.length > 0 : c.back.trim());
+
+  const save = async () => {
+    const options = isQcm ? c.options.map((o) => o.trim()) : [];
+    const keep = options.map((o, i) => (o ? i : -1)).filter((i) => i >= 0);
+    const remap = new Map(keep.map((old, nw) => [old, nw]));
+    const correct = c.correct.filter((i) => remap.has(i)).map((i) => remap.get(i) ?? 0);
+    const final: Card = {
+      ...c,
+      id: c.id || uid(),
+      front: c.front.trim(),
+      options: options.filter(Boolean),
+      correct,
+      back: isQcm ? correct.map((i) => options.filter(Boolean)[i]).join(' ; ') : c.back.trim(),
+    };
+    await db.cards.put(final);
+    onClose();
+  };
+
+  return (
+    <Dialog open onClose={onClose}>
+      <h3>{isNew ? 'Nouvelle' : 'Modifier'} {isQcm ? 'question' : 'carte'}</h3>
+      <label className="field">
+        {isQcm ? 'Question' : 'Recto'}
+        <textarea className="input" value={c.front} onChange={(e) => setC({ ...c, front: e.target.value })} />
+      </label>
+      {isQcm ? (
+        <>
+          <div className="muted small">Coche la ou les bonnes réponses.</div>
+          {c.options.map((o, i) => (
+            <div key={i} className="row" style={{ flexWrap: 'nowrap' }}>
+              <input
+                type="checkbox"
+                style={{ width: 24, height: 24 }}
+                aria-label={`Proposition ${L(i)} correcte`}
+                checked={c.correct.includes(i)}
+                onChange={(e) => setC({ ...c, correct: e.target.checked ? [...c.correct, i].sort() : c.correct.filter((k) => k !== i) })}
+              />
+              <input className="input" value={o} placeholder={`Proposition ${L(i)}`} onChange={(e) => setC({ ...c, options: c.options.map((x, k) => (k === i ? e.target.value : x)) })} />
+            </div>
+          ))}
+          {c.options.length < 8 && (
+            <button className="btn" onClick={() => setC({ ...c, options: [...c.options, ''] })}>+ Proposition</button>
+          )}
+          <label className="field">
+            Explication
+            <textarea className="input" value={c.explanation} onChange={(e) => setC({ ...c, explanation: e.target.value })} />
+          </label>
+        </>
+      ) : (
+        <label className="field">
+          Verso
+          <textarea className="input" value={c.back} onChange={(e) => setC({ ...c, back: e.target.value })} />
+        </label>
+      )}
+      <div className="dlg-actions">
+        {!isNew && (
+          <button
+            className="btn danger"
+            style={{ marginRight: 'auto' }}
+            onClick={async () => {
+              await db.cards.delete(c.id);
+              onClose();
+            }}
+          >
+            Supprimer
+          </button>
+        )}
+        <button className="btn" onClick={onClose}>Annuler</button>
+        <button className="btn primary" disabled={!valid} onClick={save}>Enregistrer</button>
+      </div>
+    </Dialog>
+  );
+}

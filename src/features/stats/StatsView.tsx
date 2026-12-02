@@ -1,0 +1,161 @@
+// Statistiques : activité, réussite, prévisions, détail par dossier et par paquet.
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db, folderPath } from '../../lib/db';
+import { DAY } from '../../lib/srs';
+import { go } from '../../ui/kit';
+
+const dayKey = (ts: number) => new Date(ts).toISOString().slice(0, 10);
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : '-');
+
+export function StatsView() {
+  const s = useLiveQuery(async () => {
+    const now = Date.now();
+    const since = now - 30 * DAY;
+    const [reviews, cards, decks, folders, exams] = await Promise.all([
+      db.reviews.where('ts').above(since).toArray(),
+      db.cards.toArray(),
+      db.decks.toArray(),
+      db.folders.toArray(),
+      db.exams.toArray(),
+    ]);
+
+    // Activité sur 30 jours
+    const perDay = new Map<string, number>();
+    for (const r of reviews) perDay.set(dayKey(r.ts), (perDay.get(dayKey(r.ts)) ?? 0) + 1);
+    const days = Array.from({ length: 30 }, (_, i) => {
+      const k = dayKey(now - (29 - i) * DAY);
+      return { k, n: perDay.get(k) ?? 0 };
+    });
+    let streak = 0;
+    for (let i = 0; ; i++) {
+      if (perDay.get(dayKey(now - i * DAY))) streak++;
+      else if (i > 0 || perDay.size === 0) break;
+      if (i > 3650) break;
+    }
+
+    // Prévision sur 7 jours
+    const forecast = Array.from({ length: 7 }, (_, i) => {
+      const end = new Date();
+      end.setHours(23, 59, 59, 999);
+      const limit = end.getTime() + i * DAY;
+      const start = i === 0 ? 0 : limit - DAY;
+      return { label: i === 0 ? "Auj." : new Date(limit).toLocaleDateString('fr-FR', { weekday: 'short' }), n: cards.filter((c) => c.due > start && c.due <= limit).length };
+    });
+
+    const ok = reviews.filter((r) => r.correct).length;
+    const byDeck = decks.map((d) => {
+      const dc = cards.filter((c) => c.deckId === d.id);
+      const dr = reviews.filter((r) => r.deckId === d.id);
+      const de = exams.filter((e) => e.deckId === d.id).sort((a, b) => b.ts - a.ts);
+      return {
+        deck: d,
+        path: folderPath(folders, d.folderId).map((f) => f.name).join(' › ') || 'Racine',
+        total: dc.length,
+        seen: dc.filter((c) => c.reps > 0).length,
+        mature: dc.filter((c) => c.interval >= 21).length,
+        rate: pct(dr.filter((r) => r.correct).length, dr.length),
+        lastExam: de[0] ? pct(de[0].score, de[0].total) : '-',
+      };
+    });
+    const byFolder = new Map<string, { total: number; seen: number; ok: number; n: number }>();
+    for (const row of byDeck) {
+      const f = byFolder.get(row.path) ?? { total: 0, seen: 0, ok: 0, n: 0 };
+      const dr = reviews.filter((r) => r.deckId === row.deck.id);
+      f.total += row.total;
+      f.seen += row.seen;
+      f.ok += dr.filter((r) => r.correct).length;
+      f.n += dr.length;
+      byFolder.set(row.path, f);
+    }
+    return {
+      days,
+      streak,
+      forecast,
+      reviews30: reviews.length,
+      rate30: pct(ok, reviews.length),
+      totalCards: cards.length,
+      mature: cards.filter((c) => c.interval >= 21).length,
+      examsCount: exams.length,
+      examAvg: exams.length ? pct(exams.reduce((n, e) => n + e.score / e.total, 0), exams.length) : '-',
+      byDeck,
+      byFolder: [...byFolder.entries()].sort((a, b) => a[0].localeCompare(b[0], 'fr')),
+    };
+  }, []);
+
+  if (!s) return null;
+  const max = Math.max(1, ...s.days.map((d) => d.n));
+  const fmax = Math.max(1, ...s.forecast.map((d) => d.n));
+
+  return (
+    <div className="page">
+      <h1>Statistiques</h1>
+      <p className="muted">30 derniers jours</p>
+      <div className="grid">
+        <div className="card stat"><b>{s.reviews30}</b><span>révisions</span></div>
+        <div className="card stat"><b>{s.rate30}</b><span>de bonnes réponses</span></div>
+        <div className="card stat"><b>{s.streak} j</b><span>série en cours</span></div>
+        <div className="card stat"><b>{s.mature}/{s.totalCards}</b><span>cartes maîtrisées (≥ 21 j)</span></div>
+        <div className="card stat"><b>{s.examAvg}</b><span>moyenne aux examens ({s.examsCount})</span></div>
+      </div>
+
+      <h2>Activité quotidienne</h2>
+      <div className="card">
+        <div className="chart" role="img" aria-label="Révisions par jour sur 30 jours">
+          {s.days.map((d) => (
+            <div key={d.k} title={`${d.k} : ${d.n}`} style={{ height: `${(d.n / max) * 100}%` }} />
+          ))}
+        </div>
+      </div>
+
+      <h2>À revoir les 7 prochains jours</h2>
+      <div className="card">
+        <div className="chart" style={{ height: 90 }}>
+          {s.forecast.map((d) => (
+            <div key={d.label} title={`${d.n}`} style={{ height: `${(d.n / fmax) * 100}%`, background: 'var(--accent)' }} />
+          ))}
+        </div>
+        <div className="row small muted" style={{ justifyContent: 'space-between', marginTop: 6 }}>
+          {s.forecast.map((d) => <span key={d.label}>{d.label} {d.n}</span>)}
+        </div>
+      </div>
+
+      <h2>Par dossier</h2>
+      <div className="card" style={{ overflowX: 'auto' }}>
+        <table className="list">
+          <thead><tr><th>Dossier</th><th>Éléments</th><th>Vus</th><th>Réussite 30 j</th></tr></thead>
+          <tbody>
+            {s.byFolder.map(([path, f]) => (
+              <tr key={path}>
+                <td>{path}</td>
+                <td>{f.total}</td>
+                <td>
+                  <div className="bar" style={{ width: 90 }}><i style={{ width: `${f.total ? (f.seen / f.total) * 100 : 0}%` }} /></div>
+                </td>
+                <td>{pct(f.ok, f.n)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <h2>Par paquet</h2>
+      <div className="card" style={{ overflowX: 'auto' }}>
+        <table className="list">
+          <thead><tr><th>Paquet</th><th>Total</th><th>Vus</th><th>Maîtrisés</th><th>Réussite</th><th>Dernier examen</th></tr></thead>
+          <tbody>
+            {s.byDeck.map((r) => (
+              <tr key={r.deck.id} style={{ cursor: 'pointer' }} onClick={() => go(`/deck/${r.deck.id}`)}>
+                <td>{r.deck.name}<div className="muted small">{r.path}</div></td>
+                <td>{r.total}</td>
+                <td>{r.seen}</td>
+                <td>{r.mature}</td>
+                <td>{r.rate}</td>
+                <td>{r.deck.kind === 'qcm' ? r.lastExam : ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
