@@ -92,6 +92,13 @@ await page.getByRole('button', { name: 'Générer' }).click();
 await page.locator('dialog').getByRole('button', { name: 'Générer' }).click();
 await page.getByText('QCM Photosynthèse').first().waitFor({ timeout: 15000 });
 await page.screenshot({ path: `${SHOTS}/3-paquet.png` });
+// Les bonnes réponses ne doivent pas apparaître avant que l'utilisateur le demande
+const visibles = () => page.locator('.card li[style*="var(--ok)"]').count();
+if ((await visibles()) !== 0) throw new Error('Réponses visibles par défaut sur la page du paquet');
+await page.getByRole('button', { name: 'Afficher les réponses' }).click();
+if ((await visibles()) !== 2) throw new Error('Afficher les réponses ne révèle pas les réponses');
+await page.getByRole('button', { name: 'Masquer les réponses' }).click();
+if ((await visibles()) !== 0) throw new Error('Masquer les réponses ne les cache pas');
 if (!sentBody || sentBody.model !== 'claude-opus-5-5' || !JSON.stringify(sentBody).includes('chloroplaste')) throw new Error('Requête API inattendue');
 
 // Révision
@@ -106,9 +113,10 @@ await page.screenshot({ path: `${SHOTS}/4-revision.png` });
 await page.evaluate(() => history.back());
 await page.getByRole('button', { name: 'Mode examen' }).click();
 await page.getByRole('button', { name: 'Commencer' }).click();
-// Boutons d'option ciblés dans les questions de l'examen
-await page.locator('section .opt', { hasText: 'Chloroplaste' }).click();
-await page.locator('section .opt', { hasText: 'CO2' }).click();
+// Options ciblées par leur texte exact : sinon la lettre « C » suivie de « O2 » se lit « CO2 »
+const option = (t) => page.locator('section .opt').filter({ has: page.locator(`span:text-is("${t}")`) });
+await option('Chloroplaste').click();
+await option('CO2').click();
 await page.getByRole('button', { name: 'Terminer et corriger' }).click();
 await page.getByText('2 bonnes réponses sur 2', { exact: false }).waitFor();
 await page.waitForTimeout(600);
